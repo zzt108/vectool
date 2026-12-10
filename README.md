@@ -33,10 +33,9 @@ VecTool is a modular C# WinForms desktop application designed to export code pro
 
 ---
 
-## 🗄️ Vector Stores and Chunking
+## 🗄️ Vector Stores
 
-**Current state: an OpenAI vector store client exists as a library, but it is not wired to the UI yet. VecTool does
-not chunk files itself.**
+**Current state: an OpenAI vector store client exists as a library, it is not used directly currently.**
 
 - **"Vector store" in the UI is a local profile.** A *vector store* in the UI is a named set of source folders plus
   exclusion settings (`VectorStoreConfig`, persisted in `vectorStoreFolders.json`). It decides *what* gets exported.
