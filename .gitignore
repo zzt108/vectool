@@ -247,3 +247,6 @@ ModelManifest.xml
 .clinerules
 .aider*
 .env
+
+# Claude Code project instructions (mirrored to the AiPrompts repo)
+CLAUDE.md

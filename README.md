@@ -1,6 +1,6 @@
 # VecTool: AI-Ready Code Export & Development Workflow Manager
 
-**Version**: 4.5.25.1101  
+**Version**: 4.7 (display version `4.7.p0`, set in `Directory.Build.props`)  
 **Framework**: .NET 8.0 Windows (WinForms)  
 **License**: Apache 2.0  
 **Status**: Production-Ready with Active Development
@@ -23,10 +23,40 @@ VecTool is a modular C# WinForms desktop application designed to export code pro
 ## ✨ Key Features
 
 - **📄 Single-File Export (Ctrl+M)**: Export entire project hierarchies to unified Markdown files optimized for LLM consumption.
+- **📦 Repomix Export**: Pack the selected folders into a single XML file with [Repomix](https://github.com/yamadashy/repomix) (`npx repomix` or a global install).
 - **🔄 Git Integration (Ctrl+G)**: Generate AI-ready summaries of code changes and Git diffs.
+- **📏 File Size Summary**: Report file sizes per folder to see what dominates an export.
 - **🧪 Test Automation (Ctrl+T)**: Execute unit tests with progress tracking and EMA-based time estimation.
 - **📂 Recent Files Management**: Organize and track generated artifacts with drag-drop support.
+- **💬 Prompts Library**: Browse, search and categorize AI prompt files (Prompts tab).
 - **🔍 Smart Filtering**: Respect `.gitignore`, `.vtignore`, and [File Markers](.doc/GUIDE-FileMarkers-1.0.md).
+
+---
+
+## 🗄️ Vector Stores and Chunking
+
+**Current state: an OpenAI vector store client exists as a library, but it is not wired to the UI yet. VecTool does
+not chunk files itself.**
+
+- **"Vector store" in the UI is a local profile.** A *vector store* in the UI is a named set of source folders plus
+  exclusion settings (`VectorStoreConfig`, persisted in `vectorStoreFolders.json`). It decides *what* gets exported.
+  Recent Files can be filtered by the vector store that produced them. The UI does not upload anything.
+- **OpenAI vector store access (library only).** The `VectorStore.OpenAI` project (`OpenAIVectorStoreManager`,
+  behind the `IVectorStoreProvider` interface, based on the `OpenAI-DotNet` package) can:
+  - create a vector store (`CreateVectorStoreAsync(name)` → vector store ID),
+  - upload a local file and attach it to a vector store (`UploadFileAsync(vectorStoreId, filePath)`; the file goes
+    to the OpenAI Files API with purpose `assistants`, then is added to the store),
+  - list the vector stores of the account (`ListVectorStoresAsync()` → ID, name, creation time, file count).
+
+  It needs an OpenAI API key passed to the constructor; there is no API key management or UI for it yet. It was
+  removed in 4.5.25 (see [Change Log](ChangeLog.md)) and ported back from branch
+  `4-71-restore_docx_PDF_and_OpenAI_functionality`.
+- **No chunking in VecTool.** Exports are written as whole files: one Markdown file (Ctrl+M) or one Repomix XML file.
+  `UploadFileAsync` sends the file whole and sets no chunking strategy, so OpenAI's default server-side chunking
+  applies.
+- **Other AI providers.** `Core/AI/Providers/OpenAIProvider.cs` (chat completions) is still a stub that throws
+  `NotImplementedException`. The LLM providers (`ILlmProvider`, Perplexity) are used only to generate Git commit
+  messages and categorize prompts, not for retrieval.
 
 ---
 
@@ -34,21 +64,24 @@ VecTool is a modular C# WinForms desktop application designed to export code pro
 
 ### Prerequisites
 
-- **Windows OS** (XP SP3 or later for WinForms)
-- **.NET 8.0 Runtime** or SDK
+- **Windows 10 or later** (.NET 8 WinForms)
+- **.NET 8.0 SDK** (or Runtime to only run a published build)
 - **Git** (for repository operations)
+- **Node.js** (optional, for Repomix export via `npx repomix`)
 
 ### Installation
 
 ```bash
-# Clone repository
-git clone https://github.com/your-repo/VecTool.git
-cd VecTool
+# Clone repository (LogCtx is a git submodule)
+git clone --recurse-submodules https://github.com/zzt108/vectool.git
+cd vectool
 
 # Build & Run
-dotnet restore
-dotnet build -c Release
-dotnet run --project OaiUI/oaiUI.csproj
+dotnet build VecTool.sln -c Release
+dotnet run --project OaiUI/Vectool.UI.csproj
+
+# Test
+dotnet test UnitTests/UnitTests.csproj
 ```
 
 See [User Guide](.doc/USER_GUIDE.md) for detailed configuration instructions.
