@@ -1,12 +1,7 @@
 ﻿using LogCtxShared;
-using NLogShared;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
+using Microsoft.Extensions.Logging;
 using System.Text;
 using VecTool.Configuration;
-using VecTool.Handlers.Analysis;
 using VecTool.Handlers.Traversal;
 using VecTool.RecentFiles;
 
@@ -18,7 +13,7 @@ namespace VecTool.Handlers
     /// </summary>
     public class FileSizeSummaryHandler : FileHandlerBase
     {
-        //private static readonly CtxLogger log = new();
+        //private static readonly ILogger logger;
 
         // Injected traverser for exclusive authority
         private readonly IFileSystemTraverser _fileSystemTraverser;
@@ -29,11 +24,11 @@ namespace VecTool.Handlers
         /// <param name="ui">Optional UI interface for progress updates</param>
         /// <param name="recentFilesManager">Optional recent files manager</param>
         /// <param name="fileSystemTraverser">Traverser for file enumeration (required for exclusive authority)</param>
-        public FileSizeSummaryHandler(
+        public FileSizeSummaryHandler(ILogger logger,
             IUserInterface? ui,
             IRecentFilesManager? recentFilesManager,
             IFileSystemTraverser? fileSystemTraverser = null)
-            : base(ui, recentFilesManager)
+            : base(logger, ui, recentFilesManager)
         {
             // ✅ DI pattern: accept injection or create default
             _fileSystemTraverser = fileSystemTraverser ?? new FileSystemTraverser(ui);
@@ -55,56 +50,60 @@ namespace VecTool.Handlers
             if (string.IsNullOrWhiteSpace(outputPath))
                 throw new ArgumentException("Output path cannot be null or empty", nameof(outputPath));
 
-            try
+            using (Props p = ((ILogger)logger).SetContext()
+                .Add("Operation", "FileSizeSummaryHandler.GenerateFileSizeSummary")
+                .Add("OutputPath", outputPath)
+                .Add("FolderCount", folderPaths.Count))
             {
-                Ui?.WorkStart("Generating file size report...", folderPaths);
-
-                var fileSizesByType = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-                var fileCountByType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                int progress = 0;
-
-                foreach (var folderPath in folderPaths)
+                try
                 {
-                    Ui?.UpdateProgress(progress++);
-                    Ui?.UpdateStatus($"Analyzing folder {folderPath}");
+                    Ui?.WorkStart("Generating file size report...", folderPaths);
 
-                    // ✅ Delegates to method that uses traverser
-                    CalculateFolderSizes(folderPath, config, fileSizesByType, fileCountByType);
-                }
+                    var fileSizesByType = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                    var fileCountByType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    int progress = 0;
 
-                WriteReportToFile(outputPath, folderPaths, fileSizesByType, fileCountByType);
-                Ui?.UpdateStatus("File size summary generated successfully.");
-            }
-            catch (Exception ex)
-            {
-                using (var ctx = LogCtx.Set(new Props()
-                    .Add("outputPath", outputPath)
-                    .Add("folderCount", folderPaths.Count)))
-                {
-                    log.Error(ex, "Error generating file size summary");
-                }
-                throw;
-            }
-            finally
-            {
-                Ui?.WorkFinish();
-
-                // ✅ Register output with recent files manager if available
-                if (RecentFilesManager != null && File.Exists(outputPath))
-                {
-                    try
+                    foreach (var folderPath in folderPaths)
                     {
-                        var fileInfo = new FileInfo(outputPath);
-                        RecentFilesManager.RegisterGeneratedFile(
-                            outputPath,
-                            RecentFileType.Summary_Md,
-                            folderPaths,
-                            fileInfo.Length);
+                        Ui?.UpdateProgress(progress++);
+                        Ui?.UpdateStatus($"Analyzing folder {folderPath}");
+
+                        // ✅ Delegates to method that uses traverser
+                        CalculateFolderSizes(folderPath, config, fileSizesByType, fileCountByType);
                     }
-                    catch (Exception ex)
+
+                    WriteReportToFile(outputPath, folderPaths, fileSizesByType, fileCountByType);
+                    Ui?.UpdateStatus("File size summary generated successfully.");
+                }
+                catch (Exception ex)
+                {
+                    // Context is already set by outer block, but we can add specific failure details if needed.
+                    // The original catch block added context manually, which is good for local details,
+                    // but the outer block ensures all logs in the path have the operation context.
+                    logger.LogError(ex, "Error generating file size summary");
+                    throw;
+                }
+                finally
+                {
+                    Ui?.WorkFinish();
+
+                    // ✅ Register output with recent files manager if available
+                    if (RecentFilesManager != null && File.Exists(outputPath))
                     {
-                        log.Error(ex, "Failed to register generated file in recent files");
-                        // Don't throw—report generation succeeded
+                        try
+                        {
+                            var fileInfo = new FileInfo(outputPath);
+                            RecentFilesManager.RegisterGeneratedFile(
+                                outputPath,
+                                RecentFileType.Summary_Md,
+                                folderPaths,
+                                fileInfo.Length);
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.LogError(ex, "Failed to register generated file in recent files");
+                            // Don't throw—report generation succeeded
+                        }
                     }
                 }
             }
@@ -127,11 +126,11 @@ namespace VecTool.Handlers
             // ✅ Validate folder
             if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
             {
-                using (var ctx = LogCtx.Set(new Props()
+                using (var ctx = logger.SetContext()
                     .Add("folderPath", folderPath)
-                    .Add("exists", Directory.Exists(folderPath))))
+                    .Add("exists", Directory.Exists(folderPath)))
                 {
-                    log.Debug($"Skipping invalid folder path");
+                    logger.LogDebug($"Skipping invalid folder path");
                 }
                 return;
             }
@@ -144,12 +143,12 @@ namespace VecTool.Handlers
                     .EnumerateFilesRespectingExclusions(folderPath, config)
                     .ToList();
 
-                using (var ctx = LogCtx.Set(new Props()
+                using (var ctx = logger.SetContext()
                     .Add("folderPath", folderPath)
                     .Add("fileCount", files.Count)
-                    .Add("source", "traverser")))
+                    .Add("source", "traverser"))
                 {
-                    log.Info($"Enumerating {files.Count} files for size summary");
+                    logger.LogInformation($"Enumerating {files.Count} files for size summary");
                 }
 
                 // ✅ Process all files provided by traverser (already filtered)
@@ -172,20 +171,20 @@ namespace VecTool.Handlers
                         fileSizesByType[extension] += fileInfo.Length;
                         fileCountByType[extension]++;
 
-                        using (var ctx = LogCtx.Set(new Props()
+                        using (var ctx = logger.SetContext()
                             .Add("file", Path.GetFileName(file))
                             .Add("size", fileInfo.Length)
-                            .Add("extension", extension)))
+                            .Add("extension", extension))
                         {
-                            log.Debug($"Added to summary: {Path.GetFileName(file)} ({fileInfo.Length:N0} bytes)");
+                            logger.LogDebug($"Added to summary: {Path.GetFileName(file)} ({fileInfo.Length:N0} bytes)");
                         }
                     }
                     catch (Exception ex)
                     {
-                        using (var ctx = LogCtx.Set(new Props()
-                            .Add("file", file)))
+                        using (var ctx = logger.SetContext()
+                            .Add("file", file))
                         {
-                            log.Error(ex, "Error processing file for summary");
+                            logger.LogError(ex, "Error processing file for summary");
                         }
                         // Continue processing other files
                     }
@@ -193,10 +192,10 @@ namespace VecTool.Handlers
             }
             catch (Exception ex)
             {
-                using (var ctx = LogCtx.Set(new Props()
-                    .Add("folderPath", folderPath)))
+                using (var ctx = logger.SetContext()
+                    .Add("folderPath", folderPath))
                 {
-                    log.Error(ex, "Error calculating folder sizes");
+                    logger.LogError(ex, "Error calculating folder sizes");
                 }
                 // Continue with other folders
             }
@@ -253,20 +252,20 @@ namespace VecTool.Handlers
                 writer.WriteLine();
                 writer.WriteLine($"*Summary includes {totalCount:N0} files across {fileSizesByType.Count} file types.*");
 
-                using (var ctx = LogCtx.Set(new Props()
+                using (var ctx = logger.SetContext()
                     .Add("outputPath", outputPath)
                     .Add("fileCount", totalCount)
-                    .Add("totalSize", totalSize)))
+                    .Add("totalSize", totalSize))
                 {
-                    log.Info($"File size summary written: {outputPath}");
+                    logger.LogInformation($"File size summary written: {outputPath}");
                 }
             }
             catch (Exception ex)
             {
-                using (var ctx = LogCtx.Set(new Props()
-                    .Add("outputPath", outputPath)))
+                using (var ctx = logger.SetContext()
+                    .Add("outputPath", outputPath))
                 {
-                    log.Error(ex, "Error writing file size summary report");
+                    logger.LogError(ex, "Error writing file size summary report");
                 }
                 throw;
             }

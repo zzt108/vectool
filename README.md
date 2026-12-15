@@ -1,13 +1,13 @@
-# VecTool: AI-Ready Code Export & Development Workflow Manager
+# VecTool
 
 **Version**: 4.7 (display version `4.7.p0`, set in `Directory.Build.props`)  
-**Framework**: .NET 8.0 Windows (WinForms)  
+**Framework**: .NET 10 Windows (WinForms; Avalonia shell `VecTool.Studio` in preview)  
 **License**: Apache 2.0  
 **Status**: Production-Ready with Active Development
 
 ---
 
-## 🎯 Overview
+## Overview
 
 VecTool is a modular C# WinForms desktop application designed to export code projects in AI-digestible formats and manage Git-based development workflows. It bridges the gap between local development environments and large language models (LLMs).
 
@@ -20,7 +20,11 @@ VecTool is a modular C# WinForms desktop application designed to export code pro
 
 ---
 
-## ✨ Key Features
+## Key Features
+
+### 1. Single-File Export
+
+Export project hierarchies to optimized **XML-wrapped Markdown** files with:
 
 - **📄 Single-File Export (Ctrl+M)**: Export entire project hierarchies to unified Markdown files optimized for LLM consumption.
 - **📦 Repomix Export**: Pack the selected folders into a single XML file with [Repomix](https://github.com/yamadashy/repomix) (`npx repomix` or a global install).
@@ -59,12 +63,27 @@ VecTool is a modular C# WinForms desktop application designed to export code pro
 
 ---
 
-## 🚀 Getting Started
+## Technology Stack
+
+| Component | Technology | Version | Purpose |
+|-----------|-----------|---------|---------|
+| **Framework** | .NET | 8.0+ | Latest runtime |
+| **UI** | Windows Forms (`OaiUI`), Avalonia 11 (`VecTool.Studio`, preview) | net10.0-windows | Desktop application |
+| **Testing** | NUnit + Shouldly | 4.x | Test framework and assertions |
+| **Logging** | LogCtx + NLog | main branch | Structured logging |
+| **Git Integration** | GitignoreParserNet | 0.2.0+ | .gitignore compliance |
+| **Pattern Matching** | MAB.DotIgnore | 3.0.2+ | Alternative .ignore patterns |
+| **DOCX Export** | DocumentFormat.OpenXml | 3.3.0+ | Office document generation |
+| **PDF Export** | QuestPDF | 2025.12.1+ | PDF document generation |
+
+---
+
+## Getting Started
 
 ### Prerequisites
 
-- **Windows 10 or later** (.NET 8 WinForms)
-- **.NET 8.0 SDK** (or Runtime to only run a published build)
+- **Windows 10 or later** (.NET 10 WinForms)
+- **.NET 10 SDK** (or Runtime to only run a published build)
 - **Git** (for repository operations)
 - **Node.js** (optional, for Repomix export via `npx repomix`)
 
@@ -110,6 +129,6 @@ We welcome contributions! Please see the [Architecture Guide](.doc/ARCHITECTURE.
 
 ---
 
-## 📝 License
+## Support & Community
 
 VecTool is licensed under the **Apache 2.0 License**. See [LICENSE](LICENSE-2.0.txt) file for details.
