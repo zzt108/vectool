@@ -1,7 +1,9 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
+using VecTool.Handlers;
 using VecTool.Studio.ViewModels;
 using VecTool.Studio.ViewModels.Seams;
 
@@ -65,5 +67,46 @@ public class ShellUiSinkTests
 
         _state.IsBusy.ShouldBeFalse();
         _state.ProgressValue.ShouldBe(0);
+    }
+
+    [Test]
+    public void ProgressAndStatus_WorkStartWithoutFolders_MaximumIsOne()
+    {
+        _sink.WorkStart("x", Array.Empty<string>());
+
+        _state.ProgressMaximum.ShouldBe(1);
+    }
+
+    [Test]
+    public void ProgressAndStatus_WorkStartWithMissingFolder_MaximumIsOne()
+    {
+        _sink.WorkStart("x", new[] { Path.Combine(_tmp, "does-not-exist") });
+
+        _state.ProgressMaximum.ShouldBe(1);
+    }
+
+    [Test]
+    public void ProgressAndStatus_WorkFinish_SetsFinishedStatus()
+    {
+        _sink.WorkStart("x", new[] { _tmp });
+
+        _sink.WorkFinish();
+
+        _state.StatusText.ShouldBe("Finished");
+    }
+
+    [Test]
+    public void ShowMessage_DialogThrows_DoesNotThrowAndLogsError()
+    {
+        var dialogs = Substitute.For<IDialogService>();
+        dialogs.ShowMessageAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<MessageType>())
+            .Returns(Task.FromException(new InvalidOperationException("no window")));
+        var logger = Substitute.For<ILogger<ShellUiSink>>();
+        var sink = new ShellUiSink(_state, dialogs, logger);
+
+        Should.NotThrow(() => sink.ShowMessage("m", "t"));
+
+        logger.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(ILogger.Log) && (LogLevel)c.GetArguments()[0]! == LogLevel.Error)
+            .ShouldBe(1);
     }
 }

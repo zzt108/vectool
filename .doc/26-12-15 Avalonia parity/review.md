@@ -1,22 +1,22 @@
-# QA Review — Avalonia parity, slice S1 (Phase 4)
+# QA Review — Avalonia parity, slice S1 (Phase 4, second pass)
 
-Scope: `git diff master...HEAD` (commit `23d4e92`, branch `feature/avalonia-parity-s1`, 1 commit ahead of `gitHUB`, not pushed) against `spec.md` and `todo.md`. Reviewed 2026-12-15.
+Scope: `git diff master` of branch `feature/avalonia-parity-s1` (2 commits, `2ea492c` at HEAD, not pushed) **plus the uncommitted working tree** (20 modified + 4 new files: the Phase 5/6 follow-ups T22–T31). Reviewed 2026-12-15. The first pass (before the follow-ups) found Q1–Q6; their status is in section 3.
 
 ## 1. Summary & verdict
 
-**Verdict: ready after one fix.** The code matches the spec. Build is green and the new tests pass (24/24 in `VecTool.Studio.Tests`). The guided manual check ran and passed. One finding must be fixed before the push: the commit contains a stray, machine-specific file (Q1). The rest are low-severity notes and documentation fixes.
+**Verdict: ready for push, after the follow-up work is committed and one manual re-check.** The code matches the spec, build is green (0 errors), all new tests pass, and the failing set is exactly the 5 known pre-existing failures. The only open points are process ones: the follow-ups are not committed yet (R1), and two UI changes made after the manual check (suggested save path via `OutputNaming`, Remove button) have not been looked at by a human (R2).
 
-Build + tests (`dotnet test VecTool.sln`, 2026-12-15):
+Build + tests (`dotnet build` / `dotnet test VecTool.sln`, 2026-12-15):
 
 | Assembly | Result |
 |---|---|
-| `VecTool.Studio.Tests` | 24 pass |
-| `UnitTests` | 494 pass, 5 fail, 3 skipped (baseline 486 pass, so +8 new tests, 0 new failures) |
+| `VecTool.Studio.Tests` | 36 pass (was 24 in the first pass) |
+| `UnitTests` | 512 pass, 5 fail, 3 skipped (baseline 486 pass: +26 new tests, 0 new failures) |
 | `Export.Docx.Tests` / `Export.Pdf.Tests` | 3 + 3 pass |
 
-The 5 failures are pre-existing, but not the set CLAUDE.md describes: 3 are in `MarkdownExportHandlerMockTests` (`ExportSelectedFolders_InvalidInput_*` ×2, `ExportSelectedFolders_UpdatesUiProgress`), and 2 are in `ConvertSelectedFoldersToMDTests` (`*_MultipleFolders_*`, `*_WithSubfolders_*`). The latter 2 fail on `master` too (checked in a temporary `master` worktree), so this branch adds no failures (Q2).
+The 5 failures are the known set: 3 in `MarkdownExportHandlerMockTests` (`ExportSelectedFolders_InvalidInput_*` ×2, `ExportSelectedFolders_UpdatesUiProgress`) and 2 in `ConvertSelectedFoldersToMDTests` (`*_MultipleFolders_*`, `*_WithSubfolders_*`, also red on `master`). CLAUDE.md now says so (Q2 closed).
 
-**Guided manual check:** ran with the user on 2026-12-15 (`manual-check.md`), verdict passed. It found two problems, both fixed in this branch and re-checked: the save dialog opened in the working directory instead of the Generated folder (fix: `OutputPathSuggester`), and exports had 0 files because `MimeTypeProvider` read its JSON relative to the current directory (fix: `AppContext.BaseDirectory`). Open from the check: `fileSizeBytes` is 0 in `recentFiles.json` (backlog), and the cleanup of the test profile and the `user-settings.json` restore is still up to the user.
+**Guided manual check:** ran with the user on 2026-12-15 (`manual-check.md`), passed; it found two bugs, both fixed (save dialog folder, `MimeTypeProvider` working directory). It predates T23 (naming moved to `OutputNaming`) and T31 (Remove profile), so it does not cover them (R2). Cleanup of the `vt-manual-check` profile and the `user-settings.json` restore is still the user's.
 
 ## 2. Spec compliance checklist
 
@@ -25,51 +25,61 @@ The 5 failures are pre-existing, but not the set CLAUDE.md describes: 3 are in `
 | §2 New `VecTool.Studio.ViewModels` (net10.0, CommunityToolkit.Mvvm, no Avalonia) | ok |
 | §2 New `VecTool.Studio.Tests`, references only ViewModels | ok |
 | §2 Moved `LastSelectionService`, `PerVectorStoreSettings`; callers updated | ok |
-| §2 `ConfiguredPath.Resolve` + readers (`VectorStoreConfig` load/save, `UiStateConfig`, `RecentFilesConfig`) | ok |
+| §2 `ConfiguredPath.Resolve` + readers (`VectorStoreConfig`, `UiStateConfig`, `RecentFilesConfig`) | ok; path default now in one `ResolveConfigPath` (D2) |
 | §2 `OaiUI/App.config` → `%APPDATA%\VecTool\vectorStoreFolders.json` | ok |
 | §2 Studio `App.config`, deleted `SimpleCommand`, `NoopRecentFilesManager` | ok |
-| §3.2 Seams with spec signatures | ok, plus one extra seam (deviation D1) |
+| §3.2 Seams with spec signatures | ok, plus `IOutputPathSuggester` (D1, now in spec §3.2) and `ConfirmAsync` (D6) |
 | §3.3 Decorator posts once, sink plain C#, no DI cycle | ok |
-| §3.4 Real recent files manager in Studio | ok (manual check: file listed) |
-| §3.5 Profile load/select/create/add-folder rules | ok, plus one extra guard (D3) |
-| §3.5 Convert to MD: guard, suggested path, picker, exporter, messages, `IsBusy` in `finally`, LogCtx scope | ok |
-| §4 `SaveAll` failure reported (`SaveAllOrThrow`) | ok |
-| §5 Tests per rule (Profile.* 14, Actions.ConvertToMd 5 + title, Shell.ProgressAndStatus 4, Config.ResolvePath) | ok |
-| §5 Existing tests at baseline | ok (Q2: baseline description is wrong, the count is right) |
-| T19 Docs (`CLAUDE.md`, `ARCHITECTURE.md`, changelog) | ok (`Configuration/ChangeLog.md`; there is no root `ChangeLog.md`) |
+| §3.4 Real recent files manager in Studio | ok |
+| §3.5 Profile load/select/create/add-folder rules | ok, plus extra guard (D3, now tested) |
+| §3.5 Convert to MD: guard, suggested path, picker, exporter, messages, `IsBusy` in `finally`, LogCtx scope | ok; `IsBusy` now tested |
+| §4 `SaveAll` failure reported (`SaveAllOrThrow`) | ok; exception type pinned (`UnauthorizedAccessException`) |
+| §5 Tests per rule | ok |
+| §5 Existing tests at baseline | ok |
+| T19 Docs (`CLAUDE.md`, `ARCHITECTURE.md`, `Configuration/ChangeLog.md`) | ok, except R4 |
 
 ### Deviations from the spec
 
-- **D1 `IOutputPathSuggester` seam (new).** Not in §3.2. Added during the manual check because the suggested path needs Git (current branch) and the Generated folder, which the VM must not call directly. Justified; the spec should list it (S2 reuses it for every save action).
-- **D2 Out-of-scope library fixes.** `Utils/MimeTypeProvider.cs` (config path) and `Handlers/Traversal/FileValidator.cs` (logs instead of a silent `catch`), plus a test `MimeTypeProviderWorkingDirTests`. They fix a pre-existing bug that also hit WinForms; justified by the manual check, recorded there.
-- **D3 Add folder with no profile selected** shows a warning "Please select or create a vector store first.". Not in the spec, sensible, but untested (Q5).
-- **D4 `ShellUiSink.WorkFinish`** also sets `StatusText = "Finished"`. Not in the spec, harmless.
-- **D5 Studio `NLog.config`** gained a file target (`Logs/studio-<date>.log`); needed to read the manual-check evidence.
+- **D1 `IOutputPathSuggester` seam.** Added during the manual check; recorded in the spec. Its naming and branch lookup now live in `Core/Helpers/OutputNaming.cs` (12 tests); `OutputPathSuggester` in Studio is wiring only.
+- **D2 Out-of-scope library fixes.** `Utils/MimeTypeProvider.cs` (relative config read) and `FileValidator` logging; `MimeTypeProvider` loader made `internal` with `InternalsVisibleTo UnitTests` (Utils, Core) so the test is order-independent. Justified, recorded.
+- **D3** Add folder with no profile: warning + test. **D4** `WorkFinish` sets `StatusText = "Finished"`: tested. **D5** Studio `NLog.config` file target.
+- **D6 Remove profile (T31, user request after the manual check).** Not in the spec: `RemoveProfileCommand` (Yes/No confirm, save with rollback, selects the neighbour), `IDialogService.ConfirmAsync`, `MessageDialog` Yes/No mode, "Remove" button. It removes only the profile entry, never the folders. 5 tests. Closing the dialog with the window's X counts as No (`Confirmed` stays false): correct.
 
 ## 3. Findings
 
+First-pass findings:
+
+| ID | Status | Note |
+|---|---|---|
+| Q1 stray `%AppData%` file in the commit | **closed** | not tracked any more (`git ls-files` empty), `/%AppData%/` is in `.gitignore`; the other feature's `dry-solid.md` is no longer in the tree |
+| Q2 CLAUDE.md "Known red tests" | **closed** | line matches the measured set |
+| Q3 `TotalWork` written from the handler thread | open, accepted | no handler reads it; revisit in S2 |
+| Q4 branch lookup swallows the exception | **closed** | `OutputNaming.GetCurrentBranchNameAsync` logs a Warning, test with a throwing lookup |
+| Q5 missing no-profile tests | **closed** | `AddFolder_NoProfileSelected_*`, `WindowTitle_NoProfile_*` |
+| Q6 `IsBusy` written by VM and sink | open, nit | end state is right; relevant when S2 actions skip `WorkStart` |
+
+New findings:
+
 | ID | Severity | Finding | Proposal |
 |---|---|---|---|
-| Q1 | **High** (before push) | Commit `23d4e92` contains `%AppData%/VecTool/Generated/recentFiles.json`: a literal `%AppData%` folder in the repo root, made by the old non-expanded path. It holds local paths (user profile, temp folders) and would go to GitHub on push. The spec (§4) said the stray folders are left for the user to delete, not committed. It also contains `.doc/26-12-15 LLM handoff export/dry-solid.md`, another feature's file that was untracked before. | Remove the `%AppData%` file from the commit (`git rm --cached`), add `/%AppData%/` to `.gitignore`. Decide whether `dry-solid.md` stays (harmless docs) or goes into its own commit. |
-| Q2 | Low (docs) | CLAUDE.md says the 5 known failures are all in `MarkdownExportHandlerMockTests` and the pass count is 486. Measured: 3 there + 2 in `ConvertSelectedFoldersToMDTests` (also red on `master`), 494 pass. A future regression check against the wrong list could raise a false alarm or miss a real one. | Update the "Known red tests" line in CLAUDE.md. |
-| Q3 | Low | `AvaloniaUserInterface.TotalWork` reads and writes the sink directly from the handler's thread, while `WorkStart` sets it later on the UI thread (posted). A handler that reads `TotalWork` right after `WorkStart` would get the old value. No handler reads it today (`grep TotalWork Handlers` finds only the interface). | Accept for S1; note for S2, whose handlers may use it. |
-| Q4 | Low | `OutputPathSuggester.GetCurrentBranchNameAsync` swallows every exception without logging and falls back to `"unknown"`. A broken Git setup is invisible in the log. The class has no tests (Studio has no test project, by design). | Log the exception at Debug/Warning level. |
-| Q5 | Low | Missing tests: add folder with no profile selected (D3); window title with no profile selected. | Two small tests in `VecTool.Studio.Tests`. |
-| Q6 | Nit | `IsBusy` is written by both the VM (`true` before export, `false` in `finally`) and the sink (posted `WorkStart`/`WorkFinish`). A posted `WorkFinish` may arrive after the VM's `finally`; both write `false`, so the end state is right. | None; keep in mind when S2 adds actions whose handlers never call `WorkStart`. |
+| R1 | **Medium** (process) | T22–T31 (20 modified + 4 new files, +354/−77 lines, plus `todo.md`, `test-quality.md`, `dry-solid.md`) are only in the working tree. A push now would not contain them; a lost working tree would lose them. | Commit them (one commit, message shown for approval first) before the push. |
+| R2 | Low | **Closed: re-check passed 2026-12-15 (`manual-check.md`).** Was: not seen by a human yet: the Studio save dialog suggestion after the `OutputNaming` move (T23 verification), and the Remove button + confirm dialog (T31 verification). Unit tests cover the logic, not the dialog wiring (`MessageDialog.Confirmed`, button visibility, `CanExecute` refresh in the `ComboBox`). | Short re-run of the manual check: Convert to MD (suggested name `<profile>_<branch>_...md` under Generated), create a throwaway profile, Remove → No, Remove → Yes. Add the steps to `manual-check.md`. |
+| R3 | Low | Removing a profile leaves its entry in the stored last selection (`user-settings.json`). Load handles a missing profile (rule `Profile.LoadRestoresLast`), so it is harmless, just stale data. | Accept. |
+| R4 | Nit (docs) | `Configuration/ChangeLog.md` mentions S1 but not the Remove button. | One clause in the S1 entry. |
+| R5 | Nit | `Utils/Utils.csproj` lost its UTF-8 BOM in the diff (editor noise). | Restore the BOM or ignore. |
 
-No memory leaks found: the VM event subscriptions (`ShellState`, `FolderProfileViewModel`) are on objects with the same singleton lifetime. No `async void` outside views.
+No memory leaks found: VM event subscriptions are between objects with the same singleton lifetime; `MessageDialog` instances are short-lived and not subscribed to anything long-lived. No `async void` outside views.
 
 ## 4. Recommended follow-ups
 
-1. Q1 before the push (amend or a new commit, user decides).
-2. Q2 in CLAUDE.md.
-3. Q4 and Q5 as small Phase 3 tasks in this branch, or carry them into S2's todo.
-4. D1 into `spec.md` §3.2 (one line), so S2 starts from the right seam list.
-5. Backlog (already recorded by the manual check): `fileSizeBytes` 0 in `recentFiles.json`; "No ignore patterns found" logged as ERROR for folders without `.gitignore`.
+1. R1: commit the follow-ups (approval of the message first), then push and open the draft PR per Phase 2 slot if not yet open.
+2. R2: short manual re-check with the user (I prepare the steps).
+3. R4, R5: trivial, with the commit.
+4. Backlog (recorded): WinForms still has its own copies of `SanitizeFileName` and the branch lookup (switch to `OutputNaming` later); `fileSizeBytes` is 0 in `recentFiles.json`; "No ignore patterns found" logged as ERROR for folders without `.gitignore`.
 
 ## 5. As-built diagrams
 
-Layers as built. Differences from spec §6: `IOutputPathSuggester` seam with `OutputPathSuggester` in Studio (D1); `MimeTypeProvider` fix in Utils (D2).
+Layers as built. Differences from spec §6: `IOutputPathSuggester` seam, wiring in Studio, naming in Core `OutputNaming` (D1); Remove profile + `ConfirmAsync` (D6); `MimeTypeProvider` fix in Utils (D2).
 
 ```plantuml
 @startuml
@@ -89,7 +99,7 @@ package "VecTool.Studio.ViewModels (net10.0)" {
 }
 package "Libraries (net10.0)" {
   [Handlers] as H
-  [Core\n(GitRunner, RecentFilesConfig)] as C
+  [Core\n(GitRunner, RecentFilesConfig,\nOutputNaming)] as C
   [Configuration\n(LastSelection, PerVectorStoreSettings,\nConfiguredPath, SaveAllOrThrow)] as Cfg
   [RecentFiles] as RF
   [Utils\n(MimeTypeProvider fix, D2)] as U #LightYellow
@@ -104,7 +114,7 @@ FVM --> Seams
 Dlg ..|> Seams
 HF ..|> Seams
 OPS ..|> Seams
-OPS --> C : branch, Generated folder
+OPS --> C : OutputNaming (branch, name), Generated folder
 HF --> H
 HF --> AUI : IUserInterface
 AUI --> Sink : Post, then forward

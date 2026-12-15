@@ -88,6 +88,34 @@ public class MainWindowViewModelTests
     }
 
     [Test]
+    public async Task ConvertToMd_PathChosen_IsBusyDuringExportAndNotAfter()
+    {
+        _dialogs.PickSaveFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<FileFilter>>()).Returns(@"C:\out\x.md");
+        var busyDuringExport = false;
+        _exporter.ExportAsync(Arg.Any<string>(), Arg.Any<VectorStoreConfig>())
+            .Returns(_ =>
+            {
+                busyDuringExport = _state.IsBusy;
+                return Task.CompletedTask;
+            });
+        var vm = Create();
+
+        await vm.ConvertToMarkdownCommand.ExecuteAsync(null);
+
+        busyDuringExport.ShouldBeTrue();
+        _state.IsBusy.ShouldBeFalse();
+    }
+
+    [Test]
+    public void WindowTitle_NoProfile_ShowsVersionOnly()
+    {
+        _store.LoadAll().Returns(new Dictionary<string, VectorStoreConfig>());
+        var vm = Create();
+
+        vm.WindowTitle.ShouldBe("VecTool v1.2.3");
+    }
+
+    [Test]
     public async Task ConvertToMd_ExporterThrows_ErrorShownAndNotBusy()
     {
         _dialogs.PickSaveFileAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<FileFilter>>()).Returns(@"C:\out\x.md");

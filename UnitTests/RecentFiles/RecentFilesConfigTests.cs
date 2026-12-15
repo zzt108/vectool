@@ -26,6 +26,27 @@ namespace UnitTests.RecentFiles
 
         #endregion
 
+        #region Path wiring
+
+        [Test]
+        public void FromAppConfig_OutputPathWithAppData_IsExpanded()
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            var reader = new FakeReader(new Dictionary<string, string?> { ["recentFilesOutputPath"] = @"%APPDATA%\x" });
+
+            RecentFilesConfig.FromAppConfig(reader).OutputPath.ShouldBe(appData + @"\x");
+        }
+
+        [Test]
+        public void FromAppConfig_BlankOutputPath_UsesDefault()
+        {
+            var reader = new FakeReader(new Dictionary<string, string?> { ["recentFilesOutputPath"] = "  " });
+
+            RecentFilesConfig.FromAppConfig(reader).OutputPath.ShouldBe(RecentFilesConfig.DefaultOutputPath);
+        }
+
+        #endregion
+
         #region FromAppConfig Tests
 
         [Test]

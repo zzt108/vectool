@@ -40,6 +40,7 @@ public sealed partial class FolderProfileViewModel : ObservableObject
     public ObservableCollection<string> SelectedFolders { get; } = new();
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveProfileCommand))]
     private string? _selectedProfile;
 
     [ObservableProperty]
@@ -143,6 +144,45 @@ public sealed partial class FolderProfileViewModel : ObservableObject
         SelectedProfile = name;
         NewProfileName = string.Empty;
         await _dialogs.ShowMessageAsync("Success", $"Vector store '{name}' created.", MessageType.Information);
+    }
+
+    private bool HasSelectedProfile() => SelectedProfile is not null;
+
+    [RelayCommand(CanExecute = nameof(HasSelectedProfile))]
+    private async Task RemoveProfileAsync()
+    {
+        using Props p = _logger.SetContext().Add("CommandName", "RemoveProfile");
+
+        var name = SelectedProfile;
+        if (name is null || !_all.TryGetValue(name, out var config))
+        {
+            return;
+        }
+
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Remove Vector Store",
+            $"Remove the vector store '{name}'? Its folder list is deleted; the folders themselves are not touched.");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        _all.Remove(name);
+        try
+        {
+            _store.SaveAll(_all);
+        }
+        catch (Exception ex)
+        {
+            _all[name] = config;
+            _logger.LogError(ex, "Removing vector store '{Name}' failed", name);
+            await _dialogs.ShowMessageAsync("Error", $"Could not remove the vector store: {ex.Message}", MessageType.Error);
+            return;
+        }
+
+        var index = Profiles.IndexOf(name);
+        Profiles.Remove(name);
+        SelectedProfile = Profiles.Count == 0 ? null : Profiles[Math.Min(index, Profiles.Count - 1)];
     }
 
     [RelayCommand]

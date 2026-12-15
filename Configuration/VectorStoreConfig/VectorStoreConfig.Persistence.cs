@@ -48,14 +48,24 @@ namespace VecTool.Configuration
             }
         }
 
+        private const string DefaultConfigPath = @"..\..\..\..\..\vectorStoreFolders.json";
+
+        /// <summary>
+        /// Path of vectorStoreFolders.json: explicit argument, else the expanded appSettings value, else the legacy default.
+        /// </summary>
+        public static string ResolveConfigPath(string? configPath, string? configuredValue) =>
+            configPath ?? ConfiguredPath.Resolve(configuredValue) ?? DefaultConfigPath;
+
+        /// <inheritdoc cref="ResolveConfigPath(string?, string?)"/>
+        public static string ResolveConfigPath(string? configPath = null) =>
+            ResolveConfigPath(configPath, ConfigurationManager.AppSettings["vectorStoreFoldersPath"]);
+
         /// <summary>
         /// Load all vector store configurations from JSON.
         /// </summary>
         public static Dictionary<string, VectorStoreConfig> LoadAll(string? configPath = null)
         {
-            string vectorStoreFoldersPath = configPath
-                ?? ConfiguredPath.Resolve(ConfigurationManager.AppSettings["vectorStoreFoldersPath"])
-                ?? @"..\..\..\..\..\vectorStoreFolders.json";
+            string vectorStoreFoldersPath = ResolveConfigPath(configPath);
 
             Dictionary<string, VectorStoreConfig> configs = new();
 
@@ -85,9 +95,7 @@ namespace VecTool.Configuration
         /// </summary>
         public static void SaveAll(Dictionary<string, VectorStoreConfig> configs, string? configPath = null)
         {
-            string vectorStoreFoldersPath = configPath
-                ?? ConfiguredPath.Resolve(ConfigurationManager.AppSettings["vectorStoreFoldersPath"])
-                ?? @"..\..\..\..\..\vectorStoreFolders.json";
+            string vectorStoreFoldersPath = ResolveConfigPath(configPath);
 
             try
             {
@@ -107,9 +115,7 @@ namespace VecTool.Configuration
         /// </summary>
         public static void SaveAllOrThrow(Dictionary<string, VectorStoreConfig> configs, string? configPath = null)
         {
-            string vectorStoreFoldersPath = configPath
-                ?? ConfiguredPath.Resolve(ConfigurationManager.AppSettings["vectorStoreFoldersPath"])
-                ?? @"..\..\..\..\..\vectorStoreFolders.json";
+            string vectorStoreFoldersPath = ResolveConfigPath(configPath);
 
             var dir = Path.GetDirectoryName(Path.GetFullPath(vectorStoreFoldersPath));
             if (!string.IsNullOrEmpty(dir))

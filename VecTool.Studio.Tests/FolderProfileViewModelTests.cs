@@ -166,7 +166,90 @@ public class FolderProfileViewModelTests
         await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("disk")), MessageType.Error);
     }
 
+    // ---- Profile.Remove
+
+    [Test]
+    public async Task Remove_Confirmed_RemovedSavedAndNextSelected()
+    {
+        _dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        var vm = Create();
+        vm.SelectedProfile = "A";
+
+        await vm.RemoveProfileCommand.ExecuteAsync(null);
+
+        vm.Profiles.ShouldBe(new[] { "B" });
+        vm.SelectedProfile.ShouldBe("B");
+        vm.SelectedFolders.ShouldBe(new[] { @"C:\b1", @"C:\b2" });
+        _store.Received(1).SaveAll(Arg.Is<Dictionary<string, VectorStoreConfig>>(d => !d.ContainsKey("A") && d.ContainsKey("B")));
+    }
+
+    [Test]
+    public async Task Remove_Declined_NothingChanges()
+    {
+        _dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+        var vm = Create();
+        vm.SelectedProfile = "A";
+
+        await vm.RemoveProfileCommand.ExecuteAsync(null);
+
+        vm.Profiles.Count.ShouldBe(2);
+        vm.SelectedProfile.ShouldBe("A");
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task Remove_LastProfile_NoneSelectedAndCommandDisabled()
+    {
+        _profiles.Remove("B");
+        _dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        var vm = Create();
+
+        await vm.RemoveProfileCommand.ExecuteAsync(null);
+
+        vm.Profiles.ShouldBeEmpty();
+        vm.SelectedProfile.ShouldBeNull();
+        vm.SelectedFolders.ShouldBeEmpty();
+        vm.RemoveProfileCommand.CanExecute(null).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Remove_SaveThrows_ErrorAndProfileKept()
+    {
+        _dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        _store.When(x => x.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Do(_ => throw new IOException("disk"));
+        var vm = Create();
+        vm.SelectedProfile = "A";
+
+        await vm.RemoveProfileCommand.ExecuteAsync(null);
+
+        vm.Profiles.ShouldContain("A");
+        vm.SelectedProfile.ShouldBe("A");
+        _profiles.ShouldContainKey("A");
+        await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("disk")), MessageType.Error);
+    }
+
+    [Test]
+    public void Remove_NoProfileSelected_CommandDisabled()
+    {
+        _profiles.Clear();
+
+        Create().RemoveProfileCommand.CanExecute(null).ShouldBeFalse();
+    }
+
     // ---- Profile.AddFolder
+
+    [Test]
+    public async Task AddFolder_NoProfileSelected_WarnsAndSavesNothing()
+    {
+        _profiles.Clear();
+        var vm = Create();
+
+        await vm.AddFolderCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), "Please select or create a vector store first.", MessageType.Warning);
+        await _dialogs.DidNotReceive().PickFolderAsync(Arg.Any<string>());
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
 
     [Test]
     public async Task AddFolder_PickerCancelled_NothingSaved()

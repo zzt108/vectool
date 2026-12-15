@@ -102,6 +102,15 @@ dotnet run --project OaiUI/Vectool.UI.csproj
 dotnet test UnitTests/UnitTests.csproj
 ```
 
+To try the Avalonia shell (preview, slice S1: folder profiles, Convert to Markdown, recent files):
+
+```bash
+dotnet run --project VecTool.Studio/VecTool.Studio.csproj
+dotnet test VecTool.Studio.Tests
+```
+
+Studio shares profiles (`vectorStoreFolders.json`) and recent files with the WinForms app in `%APPDATA%\VecTool\`.
+
 See [User Guide](.doc/USER_GUIDE.md) for detailed configuration instructions.
 
 ---
@@ -110,7 +119,7 @@ See [User Guide](.doc/USER_GUIDE.md) for detailed configuration instructions.
 
 VecTool follows **SOLID principles** and is split into modular layers:
 
-- **Presentation**: `OaiUI` (WinForms)
+- **Presentation**: `OaiUI` (WinForms); `VecTool.Studio` (Avalonia, preview) on top of `VecTool.Studio.ViewModels` (UI-agnostic MVVM, covered by `VecTool.Studio.Tests`)
 - **Application**: `Handlers` (Logic)
 - **Domain**: `Core` (Git, File System)
 - **Infrastructure**: `Configuration`, `LogCtx`

@@ -5,3 +5,11 @@
 - **MD export finds 0 files when the app is started from another working directory (2026-12-15).** Root cause found: `Utils/MimeTypeProvider.cs` loads `Config\mimeTypes.json`, `newExtensions.json`, `mdTags.json` relative to the current directory. `dotnet run` from the repo root makes the static constructor throw; `FileValidator.IsFileValid` swallows the exception (`catch { return false; }`) and every file looks "invalid or binary" (Studio Trace log: "Invalid or binary file" ×3). Unit tests pass because the test host's working directory is the bin folder. Fix: resolve the paths against `AppContext.BaseDirectory`; also log instead of swallowing in `IsFileValid`. **Fixed in the Avalonia S1 branch** (`MimeTypeProvider` uses `AppContext.BaseDirectory`, `IsFileValid` logs; test `MimeTypeProviderWorkingDirTests`); real-app re-run pending.
 - **`RecentFilesOutputManager.BuildOutputPath` returns a bare file name without a date** (no folder), so WinForms' save dialog starts in the working directory. Studio works around it in `OutputPathSuggester`.
 - **Recent files entry has `fileSizeBytes: 0`** after an MD export (seen in the same check).
+
+## From Avalonia parity S1, Phase 6 (dry-solid.md)
+
+- WinForms `MainForm` still has its own `SanitizeFileName` and `GetCurrentBranchNameAsync` (5 call sites in `MainForm.MenuActions.cs`): switch to the shared class from T23 (D1).
+- `GetTotalFolders` exists in `ShellUiSink` and `WinFormsUserInterface`: move into `Handlers` when S2 adds a third copy (D3).
+- Save-with-rollback in `FolderProfileViewModel`: extract a helper at the third profile action (D5).
+- `RecentFilesOutputManager.SanitizeFileName` is a weaker third sanitizer: fold into the shared one (D6).
+- WinForms `MainForm.GetCurrentBranchNameAsync` falls back to `AppDomain.CurrentDomain.BaseDirectory` (VecTool's own repo) when the profile folders are missing or hold no repo, so file names carry VecTool's branch. Fixed in `OutputNaming` (returns `unknown`); adopt it with the D1 switch above.

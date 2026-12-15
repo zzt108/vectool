@@ -66,6 +66,19 @@ public sealed class AvaloniaDialogService : IDialogService
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 
+    public async Task<bool> ConfirmAsync(string title, string message)
+    {
+        _logger.LogInformation("{Title}: {Message}", title, message);
+        if (_owner() is not Window owner)
+        {
+            return false;
+        }
+
+        var dialog = new MessageDialog(title, message, confirm: true);
+        await dialog.ShowDialog(owner);
+        return dialog.Confirmed;
+    }
+
     public async Task ShowMessageAsync(string title, string message, MessageType type)
     {
         var level = type switch

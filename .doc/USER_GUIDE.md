@@ -79,6 +79,17 @@ Needs [Repomix](https://github.com/yamadashy/repomix) (`npm i -g repomix`, or No
 
 The handoff and overview actions need git (the folder must be inside a repository).
 
+## VecTool Studio (Avalonia preview)
+
+`VecTool.Studio` is the new Avalonia UI. It does not have all the features of the WinForms app yet; this slice (S1) covers:
+
+- **Vector store profiles**: pick one from the drop-down, type a name and press **Create**, or press **Remove** to delete the selected profile (you are asked first; only the profile entry is removed, never the folders on disk). Your last selection is remembered.
+- **Folders**: add source folders to the selected profile.
+- **Actions > Convert to MD**: exports the selected folders to one Markdown file. The save dialog suggests `<Generated folder>\<profile>_<branch>_...md`; the finished file appears in Recent Files.
+- Not yet in Studio: Git changes, file size summary, Repomix and handoff, test runner, settings, prompts (their menu items only say "later slice").
+
+Profiles and recent files are shared with the WinForms app (`%APPDATA%\VecTool\`), so a profile created in one shows up in the other. Start it with `dotnet run --project VecTool.Studio/VecTool.Studio.csproj`; logs are in `VecTool.Studio\bin\Debug\net10.0-windows\Logs\`.
+
 ## Configuration
 
 ### Exclusion Rules
@@ -96,4 +107,4 @@ See [GUIDE-FileMarkers-1.0.md](GUIDE-FileMarkers-1.0.md) for details.
 ### Storage
 
 - **UI Layout**: `uiState.json` (Widths, fonts).
-- **Folder Mappings**: `vectorStoreFolders.json`.
+- **Folder Mappings**: `vectorStoreFolders.json` (default `%APPDATA%\VecTool\vectorStoreFolders.json`, set by `vectorStoreFoldersPath` in `App.config`; `%APPDATA%` and other environment variables are expanded).

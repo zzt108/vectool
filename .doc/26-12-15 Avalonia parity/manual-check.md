@@ -51,3 +51,12 @@ Run 2026-12-15 with the user.
 ## Clean up
 
 Restore `user-settings.json` from the backup (last selection `Civ6AIExport`); remove the `vt-manual-check` profile and test files only with approval.
+
+## Re-check after follow-ups (T23, T31)
+
+Run 2026-12-15 with the user; verdict **passed**.
+
+| Step | Result |
+|---|---|
+| Convert to MD: suggested name `<profile>_<branch>_...md` under Generated (naming now from `OutputNaming`) | ok |
+| Remove button: throwaway profile, Remove → No (profile stays), Remove → Yes (profile gone, folders untouched) | ok |

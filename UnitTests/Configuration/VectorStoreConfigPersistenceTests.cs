@@ -41,7 +41,18 @@ namespace UnitTests.Configuration
             var path = Path.Combine(_tempBase, "dir.json");
             Directory.CreateDirectory(path);
 
-            Should.Throw<Exception>(() => VectorStoreConfig.SaveAllOrThrow(new(), path));
+            Should.Throw<UnauthorizedAccessException>(() => VectorStoreConfig.SaveAllOrThrow(new(), path));
+        }
+
+        [Test]
+        public void ResolveConfigPath_Precedence_ExplicitThenConfiguredThenDefault()
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+            VectorStoreConfig.ResolveConfigPath(@"C:\x.json", @"%APPDATA%\y.json").ShouldBe(@"C:\x.json");
+            VectorStoreConfig.ResolveConfigPath(null, @"%APPDATA%\y.json").ShouldBe(appData + @"\y.json");
+            VectorStoreConfig.ResolveConfigPath(null, null).ShouldEndWith("vectorStoreFolders.json");
+            VectorStoreConfig.ResolveConfigPath(null, "  ").ShouldEndWith("vectorStoreFolders.json");
         }
     }
 }

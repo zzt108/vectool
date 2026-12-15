@@ -1,6 +1,6 @@
 using NUnit.Framework;
 using Shouldly;
-using VecTool.Handlers.Traversal;
+using VecTool.Utils;
 
 namespace UnitTests.Handlers
 {
@@ -8,19 +8,21 @@ namespace UnitTests.Handlers
     [NonParallelizable]
     public class MimeTypeProviderWorkingDirTests
     {
+        // Calls the loader directly: the static cache of MimeTypeProvider would hide a regression
+        // if any earlier test had already triggered the static constructor.
         [Test]
-        public void IsFileValid_CurrentDirectoryElsewhere_StillFindsConfigFiles()
+        public void LoadDictionaryFromFile_CurrentDirectoryElsewhere_FindsConfigInAppFolder()
         {
             var original = Environment.CurrentDirectory;
             var tmp = Path.Combine(Path.GetTempPath(), "mime-wd-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tmp);
-            var file = Path.Combine(tmp, "a.txt");
-            File.WriteAllText(file, "hello");
             try
             {
                 Environment.CurrentDirectory = tmp; // no Config\ folder here
 
-                FileValidator.IsFileValid(file, outputPath: null).ShouldBeTrue();
+                var dict = MimeTypeProvider.LoadDictionaryFromFile("Config\\mimeTypes.json");
+
+                dict.ShouldNotBeEmpty();
             }
             finally
             {
