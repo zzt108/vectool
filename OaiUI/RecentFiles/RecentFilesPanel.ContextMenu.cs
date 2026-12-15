@@ -2,10 +2,7 @@
 // Path: OaiUI/RecentFiles/RecentFilesPanel.ContextMenu.cs
 #nullable enable
 
-using System;
 using System.Diagnostics;
-using System.IO;
-using System.Windows.Forms;
 using VecTool.RecentFiles;
 
 namespace oaiUI.RecentFiles
@@ -17,6 +14,7 @@ namespace oaiUI.RecentFiles
     {
         // Context menu controls
         private ContextMenuStrip? contextMenu;
+
         private ToolStripMenuItem? menuOpenFile;
         private ToolStripMenuItem? menuShowInExplorer;
         private ToolStripMenuItem? menuCopyPath;

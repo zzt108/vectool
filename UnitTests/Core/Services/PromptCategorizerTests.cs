@@ -2,7 +2,6 @@
 using Shouldly;
 using VecTool.Core.Services;
 using VecTool.Core.AI;
-using VecTool.Core.Models;
 using NSubstitute;
 
 namespace UnitTests.Core.Services;
@@ -10,8 +9,8 @@ namespace UnitTests.Core.Services;
 [TestFixture]
 public sealed class PromptCategorizerTests
 {
-    private ILlmProvider _mockProvider;
-    private PromptCategorizer _categorizer;
+    private ILlmProvider _mockProvider = null!;
+    private PromptCategorizer _categorizer = null!;
 
     [SetUp]
     public void Setup()

@@ -1,9 +1,5 @@
 ﻿// ✅ FULL FILE VERSION
 // File: Core/Abstractions/IGitRunner.cs
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
-
 namespace VecTool.Core.Abstractions
 {
     /// <summary>

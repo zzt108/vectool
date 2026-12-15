@@ -1,6 +1,4 @@
-﻿// ✅ FULL FILE VERSION
-
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using Shouldly;
 using VecTool.Configuration.Exclusion;
 
@@ -47,6 +45,7 @@ public class IgnoreMatcherFactoryTests
                 testRepoPath);
 
             // Assert
+            matcher.ShouldNotBeNull();
             matcher.IsIgnored("test.dll", false).ShouldBeTrue();
         }
         finally

@@ -1,22 +1,23 @@
 #nullable enable
 
 using LogCtxShared;
-using NLogShared;
+using Microsoft.Extensions.Logging;
 using OpenAI;
+using VecTool.Configuration.Logging;
 using OpenAI.VectorStores;
 
 namespace VecTool.VectorStore.OpenAI
 {
     /// <summary>
     /// Manages OpenAI Vector Store operations (create, upload, list).
-    /// Ported from branch 4-71-restore_docx_PDF_and_OpenAI_functionality to the master logging (LogCtx + NLog).
+    /// Ported from branch 4-71-restore_docx_PDF_and_OpenAI_functionality to the master code base (ILogger via AppLogger + LogCtx scopes).
     /// Not wired to the UI yet.
     /// </summary>
     public sealed class OpenAIVectorStoreManager : IVectorStoreProvider, IDisposable
     {
         private const string AssistantsPurpose = "assistants";
 
-        private static readonly CtxLogger log = new();
+        private static readonly ILogger log = AppLogger.For<OpenAIVectorStoreManager>();
         private readonly OpenAIClient client;
         private bool disposed;
 
@@ -25,13 +26,13 @@ namespace VecTool.VectorStore.OpenAI
             if (string.IsNullOrWhiteSpace(apiKey))
             {
                 var ex = new ArgumentException("OpenAI API key is required.", nameof(apiKey));
-                log.Error(ex, "Missing OpenAI API key");
+                log.LogError(ex, "Missing OpenAI API key");
                 throw ex;
             }
 
             client = new OpenAIClient(new OpenAIAuthentication(apiKey));
 
-            log.Debug("OpenAI Vector Store Manager initialized");
+            log.LogDebug("OpenAI Vector Store Manager initialized");
         }
 
         public async Task<string> CreateVectorStoreAsync(string name)
@@ -39,13 +40,13 @@ namespace VecTool.VectorStore.OpenAI
             ThrowIfDisposed();
             ThrowIfNullOrWhiteSpace(name, nameof(name), "Vector store name is required.");
 
-            using var ctx = LogCtx.Set(new Props()
+            using var ctx = log.SetContext()
                 .Add("operation", "createVectorStore")
-                .Add("storeName", name));
+                .Add("storeName", name);
 
             try
             {
-                log.Info("Creating vector store");
+                log.LogInformation("Creating vector store");
 
                 var request = new CreateVectorStoreRequest(name);
                 var response = await client.VectorStoresEndpoint.CreateVectorStoreAsync(request).ConfigureAwait(false);
@@ -55,12 +56,12 @@ namespace VecTool.VectorStore.OpenAI
                     throw new InvalidOperationException("OpenAI returned null or empty vector store ID.");
                 }
 
-                log.Info($"Vector store created with ID {response.Id}");
+                log.LogInformation($"Vector store created with ID {response.Id}");
                 return response.Id;
             }
             catch (Exception ex)
             {
-                log.Error(ex, "Failed to create vector store");
+                log.LogError(ex, "Failed to create vector store");
                 throw;
             }
         }
@@ -71,21 +72,21 @@ namespace VecTool.VectorStore.OpenAI
             ThrowIfNullOrWhiteSpace(vectorStoreId, nameof(vectorStoreId), "Vector store ID is required.");
             ThrowIfNullOrWhiteSpace(filePath, nameof(filePath), "File path is required.");
 
-            using var ctx = LogCtx.Set(new Props()
+            using var ctx = log.SetContext()
                 .Add("operation", "uploadFile")
                 .Add("vectorStoreId", vectorStoreId)
-                .Add("filePath", filePath));
+                .Add("filePath", filePath);
 
             if (!File.Exists(filePath))
             {
                 var ex = new FileNotFoundException("File not found", filePath);
-                log.Error(ex, "Upload file not found");
+                log.LogError(ex, "Upload file not found");
                 throw ex;
             }
 
             try
             {
-                log.Info("Uploading file to vector store");
+                log.LogInformation("Uploading file to vector store");
 
                 // Step 1: upload the file to the OpenAI Files API.
                 var fileResponse = await client.FilesEndpoint
@@ -97,7 +98,7 @@ namespace VecTool.VectorStore.OpenAI
                     throw new InvalidOperationException("OpenAI returned null or empty file ID.");
                 }
 
-                log.Info($"File uploaded to OpenAI with ID {fileResponse.Id}");
+                log.LogInformation($"File uploaded to OpenAI with ID {fileResponse.Id}");
 
                 // Step 2: attach the file to the vector store (OpenAI chunks and embeds it server-side).
                 var attachResponse = await client.VectorStoresEndpoint
@@ -106,16 +107,16 @@ namespace VecTool.VectorStore.OpenAI
 
                 if (attachResponse == null)
                 {
-                    log.Warn("File uploaded but attach response was null");
+                    log.LogWarning("File uploaded but attach response was null");
                     return false;
                 }
 
-                log.Info($"File {fileResponse.Id} attached to vector store with status {attachResponse.Status}");
+                log.LogInformation($"File {fileResponse.Id} attached to vector store with status {attachResponse.Status}");
                 return true;
             }
             catch (Exception ex)
             {
-                log.Error(ex, "Failed to upload file");
+                log.LogError(ex, "Failed to upload file");
                 throw;
             }
         }
@@ -124,18 +125,18 @@ namespace VecTool.VectorStore.OpenAI
         {
             ThrowIfDisposed();
 
-            using var ctx = LogCtx.Set(new Props()
-                .Add("operation", "listVectorStores"));
+            using var ctx = log.SetContext()
+                .Add("operation", "listVectorStores");
 
             try
             {
-                log.Info("Listing vector stores");
+                log.LogInformation("Listing vector stores");
 
                 var response = await client.VectorStoresEndpoint.ListVectorStoresAsync().ConfigureAwait(false);
 
                 if (response?.Items == null)
                 {
-                    log.Warn("No vector stores found or null response");
+                    log.LogWarning("No vector stores found or null response");
                     return new List<VectorStoreInfo>();
                 }
 
@@ -149,12 +150,12 @@ namespace VecTool.VectorStore.OpenAI
                     })
                     .ToList();
 
-                log.Info($"Retrieved {stores.Count} vector stores");
+                log.LogInformation($"Retrieved {stores.Count} vector stores");
                 return stores;
             }
             catch (Exception ex)
             {
-                log.Error(ex, "Failed to list vector stores");
+                log.LogError(ex, "Failed to list vector stores");
                 throw;
             }
         }
@@ -165,7 +166,7 @@ namespace VecTool.VectorStore.OpenAI
 
             client.Dispose();
             disposed = true;
-            log.Debug("OpenAI Vector Store Manager disposed");
+            log.LogDebug("OpenAI Vector Store Manager disposed");
         }
 
         private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(disposed, this);
@@ -175,7 +176,7 @@ namespace VecTool.VectorStore.OpenAI
             if (!string.IsNullOrWhiteSpace(value)) return;
 
             var ex = new ArgumentException(message, paramName);
-            log.Error(ex, message);
+            log.LogError(ex, message);
             throw ex;
         }
     }
