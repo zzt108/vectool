@@ -1,7 +1,7 @@
 ﻿// ✅ FULL FILE VERSION
 // Path: OaiUI/MainForm.SettingsTab.cs
 
-using oaiUI.Config;
+using VecTool.Configuration;
 using VecTool.Configuration;
 
 namespace Vectool.OaiUI

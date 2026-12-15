@@ -23,6 +23,8 @@
     <ProjectReference Include="..\Configuration\Configuration.csproj" />
     <ProjectReference Include="..\Core\Core.csproj" />
     <ProjectReference Include="..\Handlers\Handlers.csproj" />
+    <ProjectReference Include="..\RecentFiles\RecentFiles.csproj" />
+    <ProjectReference Include="..\VecTool.Studio.ViewModels\VecTool.Studio.ViewModels.csproj" />
     <ProjectReference Include="..\LogCtx\LogCtx\LogCtx.csproj" />
   </ItemGroup>
 

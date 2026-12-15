@@ -2,7 +2,7 @@
 
 using Microsoft.Extensions.Logging;
 using oaiUI;
-using oaiUI.Services;
+using VecTool.Configuration.Services;
 using Vectool.UI.Versioning;
 using VecTool.Configuration;
 using VecTool.Configuration.Helpers;

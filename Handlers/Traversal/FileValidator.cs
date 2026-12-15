@@ -91,8 +91,9 @@
 
                 return true;
             }
-            catch
+            catch (Exception ex)
             {
+                logger.LogError(ex, $"File validity check failed: {path}");
                 return false;
             }
         }

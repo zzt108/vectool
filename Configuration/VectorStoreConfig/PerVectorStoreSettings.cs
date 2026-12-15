@@ -3,7 +3,7 @@
 using VecTool.Configuration;
 using VecTool.Configuration.Helpers;
 
-namespace oaiUI.Config
+namespace VecTool.Configuration
 {
     /// <summary>
     /// Per-vector-store exclusion settings with inheritance from global app.config.

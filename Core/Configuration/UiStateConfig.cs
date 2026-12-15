@@ -168,10 +168,13 @@ namespace VecTool.Core.Configuration
             return Path.Combine(baseDir, "uiState.json");
         }
 
-        private static string? InferConfigDirectory()
+        private static string? InferConfigDirectory() =>
+            InferConfigDirectory(ConfigurationManager.AppSettings["vectorStoreFoldersPath"]);
+
+        internal static string? InferConfigDirectory(string? configuredValue)
         {
             // If vectorStoreFoldersPath is configured, place uiState.json alongside it.
-            var configured = ConfigurationManager.AppSettings["vectorStoreFoldersPath"];
+            var configured = ConfiguredPath.Resolve(configuredValue);
             if (!string.IsNullOrWhiteSpace(configured))
             {
                 try

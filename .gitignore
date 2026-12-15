@@ -250,3 +250,6 @@ ModelManifest.xml
 
 # Claude Code project instructions (mirrored to the AiPrompts repo)
 CLAUDE.md
+
+# Literal folder created by unexpanded %AppData% config paths (pre-ConfiguredPath)
+/%AppData%/

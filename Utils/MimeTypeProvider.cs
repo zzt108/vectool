@@ -21,9 +21,13 @@ public class MimeTypeProvider
         _mdTags = LoadDictionaryFromFile("Config\\mdTags.json");
     }
 
-    private static Dictionary<string, string> LoadDictionaryFromFile(string fileName)
+    internal static Dictionary<string, string> LoadDictionaryFromFile(string fileName)
+        => LoadDictionaryFromFile(AppContext.BaseDirectory, fileName);
+
+    // Resolve against the app folder, not the current directory (dotnet run / shortcuts start elsewhere).
+    internal static Dictionary<string, string> LoadDictionaryFromFile(string baseDirectory, string fileName)
     {
-        var jsonContent = File.ReadAllText(fileName);
+        var jsonContent = File.ReadAllText(Path.Combine(baseDirectory, fileName));
         return JsonSerializer.Deserialize<Dictionary<string, string>>(jsonContent)
                ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     }

@@ -1,6 +1,6 @@
 ﻿#nullable enable
 using VecTool.RecentFiles;
-using oaiUI.Services;
+using VecTool.Configuration.Services;
 
 namespace oaiUI.RecentFiles
 {

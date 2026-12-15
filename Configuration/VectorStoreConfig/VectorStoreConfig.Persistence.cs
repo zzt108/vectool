@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using System.Configuration;
 using System.Text.Json;
+using VecTool.Configuration.Helpers;
 using VecTool.Configuration.Logging;
 
 namespace VecTool.Configuration
@@ -47,14 +48,24 @@ namespace VecTool.Configuration
             }
         }
 
+        private const string DefaultConfigPath = @"..\..\..\..\..\vectorStoreFolders.json";
+
+        /// <summary>
+        /// Path of vectorStoreFolders.json: explicit argument, else the expanded appSettings value, else the legacy default.
+        /// </summary>
+        public static string ResolveConfigPath(string? configPath, string? configuredValue) =>
+            configPath ?? ConfiguredPath.Resolve(configuredValue) ?? DefaultConfigPath;
+
+        /// <inheritdoc cref="ResolveConfigPath(string?, string?)"/>
+        public static string ResolveConfigPath(string? configPath = null) =>
+            ResolveConfigPath(configPath, ConfigurationManager.AppSettings["vectorStoreFoldersPath"]);
+
         /// <summary>
         /// Load all vector store configurations from JSON.
         /// </summary>
         public static Dictionary<string, VectorStoreConfig> LoadAll(string? configPath = null)
         {
-            string vectorStoreFoldersPath = configPath
-                ?? ConfigurationManager.AppSettings["vectorStoreFoldersPath"]
-                ?? @"..\..\..\..\..\vectorStoreFolders.json";
+            string vectorStoreFoldersPath = ResolveConfigPath(configPath);
 
             Dictionary<string, VectorStoreConfig> configs = new();
 
@@ -84,9 +95,7 @@ namespace VecTool.Configuration
         /// </summary>
         public static void SaveAll(Dictionary<string, VectorStoreConfig> configs, string? configPath = null)
         {
-            string vectorStoreFoldersPath = configPath
-                ?? ConfigurationManager.AppSettings["vectorStoreFoldersPath"]
-                ?? @"..\..\..\..\..\vectorStoreFolders.json";
+            string vectorStoreFoldersPath = ResolveConfigPath(configPath);
 
             try
             {
@@ -99,6 +108,24 @@ namespace VecTool.Configuration
             {
                 logger.LogError(ex, $"LogError saving vector store configurations to {vectorStoreFoldersPath}");
             }
+        }
+
+        /// <summary>
+        /// Like <see cref="SaveAll"/>, but creates the parent folder and lets failures propagate.
+        /// </summary>
+        public static void SaveAllOrThrow(Dictionary<string, VectorStoreConfig> configs, string? configPath = null)
+        {
+            string vectorStoreFoldersPath = ResolveConfigPath(configPath);
+
+            var dir = Path.GetDirectoryName(Path.GetFullPath(vectorStoreFoldersPath));
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            var options = new JsonSerializerOptions { WriteIndented = true };
+            File.WriteAllText(vectorStoreFoldersPath, JsonSerializer.Serialize(configs, options));
+            logger.LogDebug($"Saved {configs.Count} vector store configurations to {vectorStoreFoldersPath}");
         }
     }
 }
