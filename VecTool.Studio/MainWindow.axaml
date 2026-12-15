@@ -2,23 +2,26 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:VecTool.Studio.ViewModels"
         mc:Ignorable="d"
         d:DesignWidth="800"
         d:DesignHeight="450"
         x:Class="VecTool.Studio.MainWindow"
-        x:CompileBindings="False"
-        Title="VecTool.Studio">
+        x:DataType="vm:MainWindowViewModel"
+        x:CompileBindings="True"
+        Width="900"
+        Height="560"
+        Title="{Binding WindowTitle}">
 
   <DockPanel>
 
-    <!-- NEW: Menu bar at top (Phase 2 Step 1) -->
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
         <MenuItem Header="E_xit" Command="{Binding ExitCommand}" />
       </MenuItem>
 
-      <MenuItem Header="_Tools">
-        <MenuItem Header="_Convert to Markdown" Command="{Binding ConvertToMarkdownCommand}" />
+      <MenuItem Header="_Actions">
+        <MenuItem Header="_Convert to MD" Command="{Binding ConvertToMarkdownCommand}" />
         <MenuItem Header="Get _Git Changes" Command="{Binding GetGitChangesCommand}" />
         <MenuItem Header="File _Size Summary" Command="{Binding FileSizeSummaryCommand}" />
       </MenuItem>
@@ -28,11 +31,10 @@
       </MenuItem>
     </Menu>
 
-    <!-- Status Bar bottom -->
     <Border DockPanel.Dock="Bottom" Background="#1f2121" Padding="8">
-      <Grid RowDefinitions="Auto" ColumnDefinitions="*,Auto">
+      <Grid ColumnDefinitions="*,Auto">
         <TextBlock Grid.Column="0"
-                   Text="{Binding StatusText, FallbackValue=Ready}"
+                   Text="{Binding ShellState.StatusText}"
                    VerticalAlignment="Center"
                    Foreground="#f5f5f5" />
 
@@ -41,21 +43,26 @@
                      Height="20"
                      Margin="8,0,0,0"
                      Minimum="0"
-                     Maximum="{Binding ProgressMaximum, FallbackValue=100}"
-                     Value="{Binding ProgressValue, FallbackValue=0}" />
+                     IsVisible="{Binding ShellState.IsBusy}"
+                     Maximum="{Binding ShellState.ProgressMaximum}"
+                     Value="{Binding ShellState.ProgressValue}" />
       </Grid>
     </Border>
 
-    <!-- Main Content -->
-    <StackPanel DockPanel.Dock="Top" Margin="16">
-      <TextBlock Text="VecTool.Studio"
-                 FontSize="24"
-                 FontWeight="Bold"
-                 Margin="0,0,0,16" />
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*" ColumnDefinitions="*" DataContext="{Binding Folders}" x:DataType="vm:FolderProfileViewModel">
+      <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="Vector store:" VerticalAlignment="Center" />
+        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="240" />
+        <TextBox Text="{Binding NewProfileName}" Watermark="New vector store name" MinWidth="200" />
+        <Button Content="Create" Command="{Binding CreateProfileCommand}" />
+      </StackPanel>
 
-      <Button Content="Test Status Update"
-              Click="OnTestButtonClick"
-              Padding="8" />
-    </StackPanel>
+      <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,8" Spacing="8">
+        <TextBlock Text="Selected folders" FontWeight="Bold" VerticalAlignment="Center" />
+        <Button Content="Select Folders..." Command="{Binding AddFolderCommand}" />
+      </StackPanel>
+
+      <ListBox Grid.Row="2" ItemsSource="{Binding SelectedFolders}" />
+    </Grid>
   </DockPanel>
 </Window>

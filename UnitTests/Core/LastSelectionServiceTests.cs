@@ -1,5 +1,5 @@
 ﻿using Shouldly;
-using oaiUI.Services;
+using VecTool.Configuration.Services;
 using NUnit.Framework;
 
 namespace UnitTests

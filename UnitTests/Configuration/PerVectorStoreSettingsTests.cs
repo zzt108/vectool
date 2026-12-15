@@ -1,6 +1,6 @@
 ﻿// Path: UnitTests/Config/PerVectorStoreSettingsTests.cs
 using NUnit.Framework;
-using oaiUI.Config;
+using VecTool.Configuration;
 using Shouldly;
 using VecTool.Configuration;
 

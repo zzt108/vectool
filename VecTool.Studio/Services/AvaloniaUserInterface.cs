@@ -1,119 +1,38 @@
-﻿using Avalonia.Threading;
-using LogCtxShared;
-using Microsoft.Extensions.Logging;
-using System;
-using VecTool.Configuration.Logging;
+using Avalonia.Threading;
 using VecTool.Handlers;
+using VecTool.Studio.ViewModels;
 
 namespace VecTool.Studio.Services
 {
     /// <summary>
-    /// Avalonia implementation of IUserInterface.
-    /// Phase 2: Now event-driven (StatusChanged, ProgressChanged, MessageShown events).
+    /// Decorator for handler → UI calls: marshals each call to the UI thread once, then forwards it
+    /// to <see cref="ShellUiSink"/>, which updates the observable shell state.
     /// </summary>
-    public class AvaloniaUserInterface : IUserInterface
+    public sealed class AvaloniaUserInterface : IUserInterface
     {
-        private static readonly ILogger logger = AppLogger.For<AvaloniaUserInterface>();
+        private readonly ShellUiSink _sink;
 
-        public int TotalWork { get; set; }
+        public AvaloniaUserInterface(ShellUiSink sink) => _sink = sink;
 
-        // Event definitions (Phase 2 Step 3) - renamed to avoid namespace conflicts
-        public event EventHandler<UIStatusChangedEventArgs>? StatusChanged;
-
-        public event EventHandler<UIProgressChangedEventArgs>? ProgressChanged;
-
-        public event EventHandler<UIMessageShownEventArgs>? MessageShown;
-
-        public AvaloniaUserInterface()
+        public int TotalWork
         {
-            using (Props p = logger.SetContext()
-                .Add("Operation", "AvaloniaUserInterface.Construct"))
-            {
-                logger.LogInformation("AvaloniaUserInterface instance created");
-            }
+            get => _sink.TotalWork;
+            set => _sink.TotalWork = value;
         }
 
-        public void WorkStart(string workText, IEnumerable<string>? selectedFolders)
+        public void WorkStart(string workText, IEnumerable<string> selectedFolders)
         {
-            Dispatcher.UIThread.Post(() =>
-            {
-                using (Props p = logger.SetContext()
-                    .Add("WorkText", workText)
-                    .Add("FolderCount", selectedFolders?.Count() ?? 0))
-                {
-                    logger.LogInformation("Work started");
-                }
-            });
+            var folders = selectedFolders.ToList();
+            Dispatcher.UIThread.Post(() => _sink.WorkStart(workText, folders));
         }
 
-        public void WorkFinish()
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                logger.LogInformation("Work finished");
-            });
-        }
+        public void WorkFinish() => Dispatcher.UIThread.Post(_sink.WorkFinish);
 
-        public void UpdateStatus(string statusText)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                using (Props p = logger.SetContext()
-                    .Add("StatusText", statusText))
-                {
-                    logger.LogDebug("Status updated");
-                    // Raise event instead of direct UI manipulation
-                    StatusChanged?.Invoke(this, new UIStatusChangedEventArgs(statusText));
-                }
-            });
-        }
+        public void UpdateStatus(string statusText) => Dispatcher.UIThread.Post(() => _sink.UpdateStatus(statusText));
 
-        /// <summary>
-        /// Updates progress with current value. Maximum is derived from TotalWork property.
-        /// IUserInterface signature: void UpdateProgress(int current) - 1 parameter only!
-        /// </summary>
-        public void UpdateProgress(int current)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                var maximum = TotalWork > 0 ? TotalWork : 100;
-                var percentage = maximum > 0
-                    ? (current * 100) / maximum
-                    : 0;
+        public void UpdateProgress(int current) => Dispatcher.UIThread.Post(() => _sink.UpdateProgress(current));
 
-                using (Props p = logger.SetContext()
-                    .Add("Current", current)
-                    .Add("Maximum", maximum)
-                    .Add("Percentage", percentage))
-                {
-                    logger.LogTrace("Progress updated");
-                    // Raise event with current and calculated maximum
-                    ProgressChanged?.Invoke(this, new UIProgressChangedEventArgs(current, maximum));
-                }
-            });
-        }
-
-        public void ShowMessage(string message, string title, MessageType type)
-        {
-            Dispatcher.UIThread.Post(() =>
-            {
-                var level = type switch
-                {
-                    MessageType.Information => LogLevel.Information,
-                    MessageType.Warning => LogLevel.Warning,
-                    MessageType.Error => LogLevel.Error,
-                    _ => LogLevel.Information,
-                };
-
-                using (Props p = logger.SetContext()
-                    .Add("Title", title)
-                    .Add("MessageType", type.ToString()))
-                {
-                    logger.Log(level, message);
-                    // Raise event for message dialog (Phase 2 Step 6 will show dialog)
-                    MessageShown?.Invoke(this, new UIMessageShownEventArgs(title, message, type));
-                }
-            });
-        }
+        public void ShowMessage(string message, string title = "Information", MessageType type = MessageType.Information) =>
+            Dispatcher.UIThread.Post(() => _sink.ShowMessage(message, title, type));
     }
 }

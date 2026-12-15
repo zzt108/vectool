@@ -1,7 +1,7 @@
-﻿// OaiUI/Services/LastSelectionService.cs
+﻿// Configuration/Services/LastSelectionService.cs
 using System.Text.Json;
 
-namespace oaiUI.Services
+namespace VecTool.Configuration.Services
 {
     public interface ILastSelectionService
     {

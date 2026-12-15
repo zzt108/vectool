@@ -1,4 +1,5 @@
 ﻿// Path: Configuration/RecentFilesConfig.cs
+using VecTool.Configuration.Helpers;
 using VecTool.Core.Models;
 
 namespace VecTool.Core.Configuration
@@ -53,7 +54,7 @@ namespace VecTool.Core.Configuration
 
             int maxCount = ParseIntOrDefault(reader.Get(CONFIG_KEY_MAX_COUNT), DefaultMaxCount);
             int retention = ParseIntOrDefault(reader.Get(CONFIG_KEY_RETENTION_DAYS), DefaultRetentionDays);
-            string output = reader.Get(CONFIG_KEY_OUTPUT_PATH) ?? DefaultOutputPath;
+            string output = ConfiguredPath.Resolve(reader.Get(CONFIG_KEY_OUTPUT_PATH)) ?? DefaultOutputPath;
             if (string.IsNullOrWhiteSpace(output))
             {
                 output = DefaultOutputPath;

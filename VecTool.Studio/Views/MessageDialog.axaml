@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="VecTool.Studio.Views.MessageDialog"
+        x:CompileBindings="False"
+        SizeToContent="WidthAndHeight"
+        MinWidth="320"
+        MaxWidth="640"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="20" Spacing="16">
+    <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+    <Button x:Name="OkButton" Content="OK" HorizontalAlignment="Right" MinWidth="80" IsDefault="True" Click="OnOkClick" />
+  </StackPanel>
+</Window>

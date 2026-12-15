@@ -1,12 +1,19 @@
-﻿using LogCtxShared;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using LogCtxShared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NLog.Extensions.Logging;
 using VecTool.Configuration.Logging;
+using VecTool.Configuration.Services;
+using VecTool.Core.Configuration;
 using VecTool.Handlers;
 using VecTool.Handlers.Traversal;
 using VecTool.RecentFiles;
 using VecTool.Studio.Versioning;
+using VecTool.Studio.ViewModels;
+using VecTool.Studio.ViewModels.Seams;
 
 namespace VecTool.Studio.Services;
 
@@ -37,9 +44,9 @@ public static class ServiceProviderFactory
         RegisterCoreServices(services);
         Console.WriteLine("[ServiceProviderFactory] Core services registered");
 
-        // 3. Register Avalonia-specific UI service
-        services.AddSingleton<IUserInterface, AvaloniaUserInterface>();
-        Console.WriteLine("[ServiceProviderFactory] AvaloniaUserInterface registered");
+        // 3. Register Avalonia-specific UI services and ViewModels
+        RegisterUiServices(services);
+        Console.WriteLine("[ServiceProviderFactory] UI services registered");
 
         var provider = services.BuildServiceProvider();
         Console.WriteLine("[ServiceProviderFactory] ServiceProvider built successfully");
@@ -94,17 +101,36 @@ public static class ServiceProviderFactory
                 ui: sp.GetRequiredService<IUserInterface>(),
                 markerExtractor: sp.GetRequiredService<IFileMarkerExtractor>()));
 
-        // ✅ NEW: No-op recent files manager (Phase 4 MVP)
-        services.AddSingleton<IRecentFilesManager, NoopRecentFilesManager>();
+        services.AddSingleton<ILastSelectionService>(_ => new LastSelectionService());
 
-        // ✅ NEW: Handler itself
-        services.AddTransient<MDHandler>();
-
-        using (Props p = logger.SetContext()
-            .Add("ServiceType", "MDHandler")
-            .Add("Dependencies", "IFileSystemTraverser|IRecentFilesManager(noop)"))
+        // Real recent files manager, as OaiUI (MainForm.Core)
+        services.AddSingleton<IRecentFilesManager>(_ =>
         {
-            logger.LogDebug("Handler services registered for Phase 2 Step 4");
-        }
+            var config = RecentFilesConfig.FromAppConfig();
+            Directory.CreateDirectory(config.OutputPath);
+            var manager = new RecentFilesManager(config, new FileRecentFilesStore(config));
+            manager.Load();
+            return manager;
+        });
+
+        services.AddSingleton<IProfileStore, ProfileStore>();
+        services.AddSingleton<IOutputPathSuggester, OutputPathSuggester>();
+        services.AddSingleton<IHandlerFactory, HandlerFactory>();
+        services.AddSingleton<IAppShell, AvaloniaAppShell>();
+    }
+
+    private static void RegisterUiServices(IServiceCollection services)
+    {
+        // The window does not exist yet while the container is built: resolve it lazily.
+        services.AddSingleton<Func<TopLevel?>>(_ => () =>
+            (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow);
+        services.AddSingleton<IDialogService, AvaloniaDialogService>();
+
+        services.AddSingleton<ShellState>();
+        services.AddSingleton<ShellUiSink>();
+        services.AddSingleton<IUserInterface, AvaloniaUserInterface>();
+
+        services.AddSingleton<FolderProfileViewModel>();
+        services.AddSingleton<MainWindowViewModel>();
     }
 }

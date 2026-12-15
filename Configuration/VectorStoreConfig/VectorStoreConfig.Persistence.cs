@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using System.Configuration;
 using System.Text.Json;
+using VecTool.Configuration.Helpers;
 using VecTool.Configuration.Logging;
 
 namespace VecTool.Configuration
@@ -53,7 +54,7 @@ namespace VecTool.Configuration
         public static Dictionary<string, VectorStoreConfig> LoadAll(string? configPath = null)
         {
             string vectorStoreFoldersPath = configPath
-                ?? ConfigurationManager.AppSettings["vectorStoreFoldersPath"]
+                ?? ConfiguredPath.Resolve(ConfigurationManager.AppSettings["vectorStoreFoldersPath"])
                 ?? @"..\..\..\..\..\vectorStoreFolders.json";
 
             Dictionary<string, VectorStoreConfig> configs = new();
@@ -85,7 +86,7 @@ namespace VecTool.Configuration
         public static void SaveAll(Dictionary<string, VectorStoreConfig> configs, string? configPath = null)
         {
             string vectorStoreFoldersPath = configPath
-                ?? ConfigurationManager.AppSettings["vectorStoreFoldersPath"]
+                ?? ConfiguredPath.Resolve(ConfigurationManager.AppSettings["vectorStoreFoldersPath"])
                 ?? @"..\..\..\..\..\vectorStoreFolders.json";
 
             try
@@ -99,6 +100,26 @@ namespace VecTool.Configuration
             {
                 logger.LogError(ex, $"LogError saving vector store configurations to {vectorStoreFoldersPath}");
             }
+        }
+
+        /// <summary>
+        /// Like <see cref="SaveAll"/>, but creates the parent folder and lets failures propagate.
+        /// </summary>
+        public static void SaveAllOrThrow(Dictionary<string, VectorStoreConfig> configs, string? configPath = null)
+        {
+            string vectorStoreFoldersPath = configPath
+                ?? ConfiguredPath.Resolve(ConfigurationManager.AppSettings["vectorStoreFoldersPath"])
+                ?? @"..\..\..\..\..\vectorStoreFolders.json";
+
+            var dir = Path.GetDirectoryName(Path.GetFullPath(vectorStoreFoldersPath));
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            var options = new JsonSerializerOptions { WriteIndented = true };
+            File.WriteAllText(vectorStoreFoldersPath, JsonSerializer.Serialize(configs, options));
+            logger.LogDebug($"Saved {configs.Count} vector store configurations to {vectorStoreFoldersPath}");
         }
     }
 }

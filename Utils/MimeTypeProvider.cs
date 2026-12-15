@@ -23,7 +23,8 @@ public class MimeTypeProvider
 
     private static Dictionary<string, string> LoadDictionaryFromFile(string fileName)
     {
-        var jsonContent = File.ReadAllText(fileName);
+        // Resolve against the app folder, not the current directory (dotnet run / shortcuts start elsewhere).
+        var jsonContent = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, fileName));
         return JsonSerializer.Deserialize<Dictionary<string, string>>(jsonContent)
                ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     }

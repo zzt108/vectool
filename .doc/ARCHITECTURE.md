@@ -68,6 +68,13 @@ Git --> Logging : Logs Operations
 - **ProgressPanel**: encapsulated UI for showing operation progress with EMA (Exponential Moving Average) time estimation.
 - **RecentFilesPanel**: Manages the list of generated files, supporting drag-and-drop and filtering.
 
+### 1b. Presentation Layer (`VecTool.Studio`, Avalonia)
+
+- **VecTool.Studio** (`net10.0-windows`): views, Avalonia implementations of the seams (`AvaloniaDialogService`, `AvaloniaAppShell`, `HandlerFactory`, `ProfileStore`), DI composition root. The only project that references Avalonia.
+- **VecTool.Studio.ViewModels** (`net10.0`): `MainWindowViewModel`, `FolderProfileViewModel`, `ShellState`, `ShellUiSink` and the seam interfaces (`IDialogService`, `IHandlerFactory`, `IMarkdownExporter`, `IProfileStore`, `IAppShell`, `IOutputPathSuggester`). No UI reference.
+- **Handler → UI channel**: handlers call `IUserInterface` (`AvaloniaUserInterface`, which posts once to the UI thread and forwards to `ShellUiSink`, which updates `ShellState`).
+- Tests: `VecTool.Studio.Tests` (ViewModels only, NSubstitute for the seams).
+
 ### 2. Application Layer (`Handlers`)
 
 - **Pattern**: Command / Strategy Pattern.

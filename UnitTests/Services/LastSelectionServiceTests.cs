@@ -1,6 +1,6 @@
 ﻿using NUnit.Framework;
 using Shouldly;
-using oaiUI.Services;
+using VecTool.Configuration.Services;
 
 namespace UnitTests.Services
 {

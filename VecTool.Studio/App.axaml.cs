@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using VecTool.Configuration.Logging;
 using VecTool.Handlers;
 using VecTool.Studio.Services;
+using VecTool.Studio.ViewModels;
 
 namespace VecTool.Studio;
 
@@ -62,16 +63,10 @@ public partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var ui = ServiceProvider.GetRequiredService<IUserInterface>();
-            var mainWindowLogger = ServiceProvider.GetRequiredService<ILogger<MainWindow>>();
-
-            using (Props p = logger.SetContext()
-                .Add("InterfaceType", ui.GetType().Name))
+            desktop.MainWindow = new MainWindow
             {
-                logger.LogDebug("IUserInterface resolved successfully");
-            }
-
-            desktop.MainWindow = new MainWindow(ui, ServiceProvider, mainWindowLogger);
+                DataContext = ServiceProvider.GetRequiredService<MainWindowViewModel>(),
+            };
 
             logger.LogInformation("MainWindow created and assigned");
 
