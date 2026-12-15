@@ -37,6 +37,8 @@ Modify:
 
 Create:
 - `Handlers/RepomixOptions.cs` — options record.
+- `Handlers/HandoffResources.cs` — loader of the embedded instruction texts; `UnitTests/Handlers/HandoffResourcesTests.cs`.
+- `OaiUI/MainForm/MainForm.Core.cs` — event wiring of the three new menu items.
 - `Handlers/IRepomixRunner.cs` — seam used by `HandoffPackBuilder`; `RepomixHandler : IRepomixRunner`.
 - `Handlers/HandoffPackBuilder.cs` — collects the inputs and calls `RepomixHandler`.
 - `Handlers/Resources/handoff-instructions.md`, `Handlers/Resources/overview-instructions.md` — fixed instruction texts (embedded resources).
@@ -68,7 +70,7 @@ Task<RepomixResult?> BuildOverviewAsync(string repoRoot, string outputPath, Canc
 
 - **Base branch:** `master` if it exists, otherwise `main`.
 - **Changed files** (in `GitRunner.GetChangedFilesAsync`): `git diff --name-only --diff-filter=d <base>...HEAD` ∪ `git diff --name-only --diff-filter=d HEAD` ∪ untracked (`git ls-files --others --exclude-standard`), all with `-c core.quotepath=false`; directory entries (submodules) dropped; paths relative to the repo root, forward slashes; duplicates once.
-- **Include list:** `.doc/<feature>/**` + changed files, as a JSON array in the temp config file.
+- **Include list:** `.doc/<feature>/**` + changed files (literal paths, no glob escaping, see §4), as a JSON array in the temp config file.
 - **Instruction file:** a temp file = embedded `handoff-instructions.md` + `~/.claude/CLAUDE.md` + project `CLAUDE.md` (each if it exists, lines starting with `@` removed). The temp instruction and config files are deleted in `finally`.
 - **Overview:** `BuildOverviewAsync` runs `RepomixOptions.Lean` on `repoRoot` with no include list; its temp instruction file = embedded `overview-instructions.md` + project `CLAUDE.md` (if it exists, `@` lines removed); no config file needed (no include list), deleted in `finally`. The UI entry is the same as for the handoff (`ResolveRepoRootAsync(selectedFolders.First())`, then `SaveFileDialog`, default name suffix `_overview`), without the feature folder dialog.
 - **Entry point in the UI:** `MainForm` calls `ResolveRepoRootAsync(selectedFolders.First())` (same "select a folder first" warning as the existing action), then `FindActiveFeatureFolder`, then the dialogs. Default output name via `RecentFilesOutputManager.BuildOutputPath` with suffix `_handoff` (lean export: `_lean`), `SaveFileDialog` as in the existing action.
@@ -80,11 +82,17 @@ Task<RepomixResult?> BuildOverviewAsync(string repoRoot, string outputPath, Canc
 
 - **Repomix version:** tested with 1.8.0 (all used flags exist there). A non-zero exit already shows stderr; the message adds "update Repomix (`npm i -g repomix`)".
 - **Token count:** Repomix stdout contains ANSI colour codes (measured on 1.8.0: `ESC[37m Total Tokens:ESC[39m ESC[37m429ESC[39m tokens`). `ParseTotalTokens` strips ANSI first. Missing line → `null`, message says "token count unknown"; never fails the export.
-- **Culture:** token counts may have thousands separators (`12,345`); parse invariant, strip `,` and `.` separators.
+- **Culture:** token counts may have thousands separators (`12,345`); parse invariant, strip `,` and `.` separators; Repomix prints a no-break space as separator for large counts (and ProcessRunner may deliver it as mojibake), so digit groups are also joined across 1-3 space/non-ASCII characters (measured in the manual check).
 - **Not a git repo / git missing:** the handoff action shows an error and stops; the lean export does not need git.
 - **No feature folder:** the dialog opens at `.doc/`; an empty `.doc` or no `.doc` → handoff continues without feature docs, with a warning in the message.
-- **No changed files:** the pack holds only instructions + feature docs; allowed.
-- **Long include list / commas / spaces:** solved by the `--config` file; no fallback and no skipped files. Glob metacharacters in a feature folder name are escaped. First task: verify on 1.8.0 that `--config` combines with `--output`/`--style` flags and that `include` behaves like `--include`.
+- **No changed files:** the pack holds only instructions + feature docs; allowed. **Nothing at all** (no feature folder and no changed files): empty `include` means "everything" to Repomix, so the builder warns and does not run.
+- **Output inside the repo:** a saved pack is picked up by the next pack; the builder warns when the output path is inside the repo (no exclusion).
+- **Long include list / commas / spaces:** solved by the `--config` file. Include entries are passed as **literal paths, not escaped** (see the measured note below).
+- **Measured on Repomix 1.8.0 (task 1 spike, temp fixture repo):**
+  - `--config <json>` combines with `--style` and `--output` flags; `include`, `output.instructionFilePath`, `output.removeEmptyLines` and `output.git.includeDiffs` all take effect (instruction text and `<git_diffs>` present in the output, only the listed files packed).
+  - `include` in the config matches the same as the `--include` flag.
+  - Literal paths work for spaces, `[ ]`, `( )`, `+`, `!`, `#`, `'` and non-ASCII names. **Escaping breaks them** (`\[wip\]`, `[[]wip[]]` match nothing), so the spec's earlier "escape glob metacharacters" is dropped.
+  - Names containing `{...,...}` (brace expansion) match nothing, escaped or not. Known limitation: such a feature folder or changed file is missing from the pack; `HandoffPackBuilder` warns in the message when an include entry contains `{`.
 - **On the base branch itself:** `master...HEAD` is empty, only uncommitted and untracked files appear; allowed, noted in the message.
 - **Temp files:** instruction and config files always deleted in `finally`, also when Repomix fails.
 - **Missing `CLAUDE.md` files:** not an error; the pack is built from what exists.

@@ -12,7 +12,7 @@ namespace VecTool.Core
     /// <summary>
     /// Core execution engine for GitRunner - handles process lifecycle, timeouts, and error handling.
     /// </summary>
-    public sealed partial class GitRunner
+    public sealed partial class GitRunner : VecTool.Core.Abstractions.IGitRunner
     {
         private static readonly CtxLogger log = new();
         private readonly string workingDirectory;
