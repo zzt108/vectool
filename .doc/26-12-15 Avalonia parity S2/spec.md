@@ -39,7 +39,7 @@ Out of scope: S3–S5 (settings, recent files tab, prompts/About window); recent
 **`VecTool.Studio/` (new / modify)**
 - `Services/GitChangesExporter.cs`, `FileSizeSummaryExporter.cs`, `TestRunnerAdapter.cs`, `RepomixExporter.cs`, `HandoffPackService.cs`, `SolutionFinder.cs` (wrappers, new).
 - `Services/HandlerFactory.cs`, `AvaloniaDialogService.cs` (`PickOpenFileAsync`), `OutputPathSuggester.cs`, `ServiceProviderFactory.cs` (registers `ActionRunner`, `ActionsViewModel`, `ISolutionFinder`).
-- `MainWindow.axaml` — menu items bound to `Actions.*Command`, with `InputGesture` Ctrl+M/G/F/T/R (as WinForms).
+- `MainWindow.axaml` — menu items bound to `Actions.*Command`, with `HotKey` (binds the key) and `InputGesture` (shows the text) Ctrl+M/G/F/T/R (as WinForms). `InputGesture` alone does not bind the key.
 
 **`VecTool.Studio.Tests/` (new / modify)** — `ActionRunnerTests.cs`, `ActionsViewModelTests.cs`; `MainWindowViewModelTests.cs` (stubs removed, Convert tests move, ctor setup loses `_handlers`/`_paths`, `SuggestAsync` setup gets the suffix argument); `FolderProfileViewModelTests.cs` (`PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>())`); `ShellUiSinkTests.cs`.
 

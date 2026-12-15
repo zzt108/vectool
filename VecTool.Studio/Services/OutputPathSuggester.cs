@@ -13,11 +13,14 @@ public sealed class OutputPathSuggester : IOutputPathSuggester
 {
     private static readonly ILogger Logger = AppLogger.For<OutputPathSuggester>();
 
-    public async Task<string> SuggestAsync(string profileName, VectorStoreConfig config, RecentFileType fileType)
+    public Task<string> GetBranchNameAsync(VectorStoreConfig config) =>
+        OutputNaming.GetCurrentBranchNameAsync(config, Logger);
+
+    public async Task<string> SuggestAsync(string profileName, VectorStoreConfig config, RecentFileType fileType, string suffix)
     {
-        var branch = await OutputNaming.GetCurrentBranchNameAsync(config, Logger).ConfigureAwait(false);
+        var branch = await GetBranchNameAsync(config).ConfigureAwait(false);
         // BuildOutputPath returns a bare file name (no folder) when no date is given: put it under the Generated folder.
-        var fileName = RecentFilesOutputManager.Factory().BuildOutputPath(OutputNaming.BuildBaseName(profileName, branch), fileType);
+        var fileName = RecentFilesOutputManager.Factory().BuildOutputPath(OutputNaming.BuildBaseName(profileName, branch) + suffix, fileType);
         return Path.Combine(RecentFilesConfig.FromAppConfig().OutputPath, fileName);
     }
 }

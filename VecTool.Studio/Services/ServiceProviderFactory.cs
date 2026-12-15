@@ -116,6 +116,7 @@ public static class ServiceProviderFactory
         services.AddSingleton<IProfileStore, ProfileStore>();
         services.AddSingleton<IOutputPathSuggester, OutputPathSuggester>();
         services.AddSingleton<IHandlerFactory, HandlerFactory>();
+        services.AddSingleton<ISolutionFinder, SolutionFinder>();
         services.AddSingleton<IAppShell, AvaloniaAppShell>();
     }
 
@@ -131,6 +132,8 @@ public static class ServiceProviderFactory
         services.AddSingleton<IUserInterface, AvaloniaUserInterface>();
 
         services.AddSingleton<FolderProfileViewModel>();
+        services.AddSingleton<ActionRunner>();
+        services.AddSingleton<ActionsViewModel>();
         services.AddSingleton<MainWindowViewModel>();
     }
 }

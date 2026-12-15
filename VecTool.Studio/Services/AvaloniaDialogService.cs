@@ -52,7 +52,34 @@ public sealed class AvaloniaDialogService : IDialogService
         return file?.TryGetLocalPath();
     }
 
-    public async Task<string?> PickFolderAsync(string title)
+    public async Task<string?> PickOpenFileAsync(string title, string? suggestedPath, IReadOnlyList<FileFilter> filters)
+    {
+        var top = _owner();
+        if (top is null)
+        {
+            _logger.LogWarning("No window: open picker '{Title}' skipped", title);
+            return null;
+        }
+
+        var options = new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = filters
+                .Select(f => new FilePickerFileType(f.Name) { Patterns = f.Patterns.ToList() })
+                .ToList(),
+        };
+        var dir = string.IsNullOrEmpty(suggestedPath) ? null : Path.GetDirectoryName(suggestedPath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            options.SuggestedStartLocation = await top.StorageProvider.TryGetFolderFromPathAsync(dir);
+        }
+
+        var files = await top.StorageProvider.OpenFilePickerAsync(options);
+        return files.Count == 0 ? null : files[0].TryGetLocalPath();
+    }
+
+    public async Task<string?> PickFolderAsync(string title, string? startFolder)
     {
         var top = _owner();
         if (top is null)
@@ -61,8 +88,13 @@ public sealed class AvaloniaDialogService : IDialogService
             return null;
         }
 
-        var folders = await top.StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
+        var options = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
+        if (!string.IsNullOrEmpty(startFolder))
+        {
+            options.SuggestedStartLocation = await top.StorageProvider.TryGetFolderFromPathAsync(startFolder);
+        }
+
+        var folders = await top.StorageProvider.OpenFolderPickerAsync(options);
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
     }
 

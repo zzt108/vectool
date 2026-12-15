@@ -21,9 +21,15 @@
       </MenuItem>
 
       <MenuItem Header="_Actions">
-        <MenuItem Header="_Convert to MD" Command="{Binding ConvertToMarkdownCommand}" />
-        <MenuItem Header="Get _Git Changes" Command="{Binding GetGitChangesCommand}" />
-        <MenuItem Header="File _Size Summary" Command="{Binding FileSizeSummaryCommand}" />
+        <MenuItem Header="_Convert to MD" Command="{Binding Actions.ConvertToMarkdownCommand}" HotKey="Ctrl+M" InputGesture="Ctrl+M" />
+        <MenuItem Header="Get _Git Changes" Command="{Binding Actions.GetGitChangesCommand}" HotKey="Ctrl+G" InputGesture="Ctrl+G" />
+        <MenuItem Header="File _Size Summary" Command="{Binding Actions.FileSizeSummaryCommand}" HotKey="Ctrl+F" InputGesture="Ctrl+F" />
+        <MenuItem Header="Run _Tests" Command="{Binding Actions.RunTestsCommand}" HotKey="Ctrl+T" InputGesture="Ctrl+T" />
+        <Separator />
+        <MenuItem Header="Export to _Repomix" Command="{Binding Actions.ExportRepomixCommand}" HotKey="Ctrl+R" InputGesture="Ctrl+R" />
+        <MenuItem Header="Repomix Export (_Lean)" Command="{Binding Actions.ExportRepomixLeanCommand}" />
+        <MenuItem Header="LLM _Handoff Pack" Command="{Binding Actions.LlmHandoffPackCommand}" />
+        <MenuItem Header="LLM _Project Overview" Command="{Binding Actions.LlmProjectOverviewCommand}" />
       </MenuItem>
 
       <MenuItem Header="_Help">

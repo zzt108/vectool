@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **VecTool.Studio (Avalonia, preview)**: the remaining actions of the Actions menu: Get Git Changes (Ctrl+G), File Size Summary (Ctrl+F), Run Tests (Ctrl+T), Export to Repomix (Ctrl+R), Repomix Export (Lean), LLM Handoff Pack, LLM Project Overview. Same output naming and behaviour as WinForms.
+
+### Changed
+
+- **VecTool.Studio**: the busy flag now covers the whole action, including its save dialog.
+
+---
+
 ## [4.80.p2] - 2026-01-06
 
 **Phase 2: XML-Markdown Hybrid Export Format**
