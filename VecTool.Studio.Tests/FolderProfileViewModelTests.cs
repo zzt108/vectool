@@ -247,14 +247,14 @@ public class FolderProfileViewModelTests
         await vm.AddFolderCommand.ExecuteAsync(null);
 
         await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), "Please select or create a vector store first.", MessageType.Warning);
-        await _dialogs.DidNotReceive().PickFolderAsync(Arg.Any<string>());
+        await _dialogs.DidNotReceive().PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>());
         _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
     }
 
     [Test]
     public async Task AddFolder_PickerCancelled_NothingSaved()
     {
-        _dialogs.PickFolderAsync(Arg.Any<string>()).Returns((string?)null);
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns((string?)null);
         var vm = Create();
 
         await vm.AddFolderCommand.ExecuteAsync(null);
@@ -265,7 +265,7 @@ public class FolderProfileViewModelTests
     [Test]
     public async Task AddFolder_NewFolder_AddedAndSaved()
     {
-        _dialogs.PickFolderAsync(Arg.Any<string>()).Returns(@"C:\r");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\r");
         var vm = Create();
 
         await vm.AddFolderCommand.ExecuteAsync(null);
@@ -279,7 +279,7 @@ public class FolderProfileViewModelTests
     [Test]
     public async Task AddFolder_Duplicate_NotAddedNotSaved()
     {
-        _dialogs.PickFolderAsync(Arg.Any<string>()).Returns(@"C:\r");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\r");
         var vm = Create();
         await vm.AddFolderCommand.ExecuteAsync(null);
         _store.ClearReceivedCalls();
@@ -293,7 +293,7 @@ public class FolderProfileViewModelTests
     [Test]
     public async Task AddFolder_SaveThrows_ErrorAndFolderRemoved()
     {
-        _dialogs.PickFolderAsync(Arg.Any<string>()).Returns(@"C:\r");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\r");
         _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Throw(new IOException("disk"));
         var vm = Create();
 

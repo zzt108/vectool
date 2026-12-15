@@ -36,7 +36,6 @@ public class ShellUiSinkTests
 
         _state.ProgressMaximum.ShouldBe(3); // the folder + 2 subfolders, as WinFormsUserInterface.GetTotalFolders
         _state.ProgressValue.ShouldBe(0);
-        _state.IsBusy.ShouldBeTrue();
         _state.StatusText.ShouldBe("x");
         _sink.TotalWork.ShouldBe(3);
     }
@@ -58,15 +57,25 @@ public class ShellUiSinkTests
     }
 
     [Test]
-    public void ProgressAndStatus_WorkFinish_ResetsValueAndBusy()
+    public void ProgressAndStatus_WorkFinish_ResetsValue()
     {
         _sink.WorkStart("x", new[] { _tmp });
         _sink.UpdateProgress(2);
 
         _sink.WorkFinish();
 
-        _state.IsBusy.ShouldBeFalse();
         _state.ProgressValue.ShouldBe(0);
+    }
+
+    [Test]
+    public void Sink_WorkStartFinish_DoNotTouchIsBusy()
+    {
+        _sink.WorkStart("x", new[] { _tmp });
+        _state.IsBusy.ShouldBeFalse();
+
+        _state.IsBusy = true;
+        _sink.WorkFinish();
+        _state.IsBusy.ShouldBeTrue();
     }
 
     [Test]

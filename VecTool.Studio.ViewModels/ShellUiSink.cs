@@ -6,7 +6,7 @@ namespace VecTool.Studio.ViewModels;
 
 /// <summary>
 /// Plain-C# <see cref="IUserInterface"/> that updates <see cref="ShellState"/>.
-/// Never touches a dispatcher: the caller (Studio's decorator) marshals to the UI thread first.
+/// Does not write <see cref="ShellState.IsBusy"/> (ActionRunner owns it). Never touches a dispatcher: the caller (Studio's decorator) marshals to the UI thread first.
 /// </summary>
 public sealed class ShellUiSink : IUserInterface
 {
@@ -29,7 +29,6 @@ public sealed class ShellUiSink : IUserInterface
         _state.StatusText = workText;
         _state.ProgressMaximum = Math.Max(1, TotalWork);
         _state.ProgressValue = 0;
-        _state.IsBusy = true;
     }
 
     public void UpdateProgress(int current) => _state.ProgressValue = current;
@@ -39,7 +38,6 @@ public sealed class ShellUiSink : IUserInterface
     public void WorkFinish()
     {
         _state.ProgressValue = 0;
-        _state.IsBusy = false;
         _state.StatusText = "Finished";
     }
 

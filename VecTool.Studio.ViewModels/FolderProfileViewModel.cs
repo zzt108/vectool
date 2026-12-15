@@ -196,7 +196,7 @@ public sealed partial class FolderProfileViewModel : ObservableObject
             return;
         }
 
-        var folder = await _dialogs.PickFolderAsync("Select a folder to add");
+        var folder = await _dialogs.PickFolderAsync("Select a folder to add", null);
         if (folder is null)
         {
             return;

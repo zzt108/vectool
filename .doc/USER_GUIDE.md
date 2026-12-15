@@ -81,12 +81,15 @@ The handoff and overview actions need git (the folder must be inside a repositor
 
 ## VecTool Studio (Avalonia preview)
 
-`VecTool.Studio` is the new Avalonia UI. It does not have all the features of the WinForms app yet; this slice (S1) covers:
+`VecTool.Studio` is the new Avalonia UI. It does not have all the features of the WinForms app yet; slices S1 and S2 cover:
 
 - **Vector store profiles**: pick one from the drop-down, type a name and press **Create**, or press **Remove** to delete the selected profile (you are asked first; only the profile entry is removed, never the folders on disk). Your last selection is remembered.
 - **Folders**: add source folders to the selected profile.
 - **Actions > Convert to MD**: exports the selected folders to one Markdown file. The save dialog suggests `<Generated folder>\<profile>_<branch>_...md`; the finished file appears in Recent Files.
-- Not yet in Studio: Git changes, file size summary, Repomix and handoff, test runner, settings, prompts (their menu items only say "later slice").
+- **Actions menu** (same output naming as WinForms, each action asks where to save and ends with a success message; Cancel in any dialog stops quietly; all items are greyed out while one action runs):
+  - **Convert to MD** (`Ctrl+M`), **Get Git Changes** (`Ctrl+G`, writes the git changes file and the MD export side by side), **File Size Summary** (`Ctrl+F`), **Run Tests** (`Ctrl+T`; with several `.sln` files you pick one first).
+  - **Export to Repomix** (`Ctrl+R`), **Repomix Export (Lean)**, **LLM Handoff Pack** (you pick the feature folder first), **LLM Project Overview**. On the `master`/`main` branch the handoff message says only uncommitted and untracked files were included. Check the pack for secrets before uploading it.
+- Not yet in Studio: settings, recent files tab, prompts browser.
 
 Profiles and recent files are shared with the WinForms app (`%APPDATA%\VecTool\`), so a profile created in one shows up in the other. Start it with `dotnet run --project VecTool.Studio/VecTool.Studio.csproj`; logs are in `VecTool.Studio\bin\Debug\net10.0-windows\Logs\`.
 

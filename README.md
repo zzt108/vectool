@@ -102,7 +102,7 @@ dotnet run --project OaiUI/Vectool.UI.csproj
 dotnet test UnitTests/UnitTests.csproj
 ```
 
-To try the Avalonia shell (preview, slice S1: folder profiles, Convert to Markdown, recent files):
+To try the Avalonia shell (preview, slices S1+S2: folder profiles, all Actions menu items, recent files):
 
 ```bash
 dotnet run --project VecTool.Studio/VecTool.Studio.csproj
