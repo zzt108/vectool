@@ -22,6 +22,9 @@ namespace Vectool.OaiUI
         private ToolStripMenuItem fileSizeSummaryToolStripMenuItem;
         private ToolStripMenuItem runTestsToolStripMenuItem;
         private ToolStripMenuItem exportToRepomixToolStripMenuItem;
+        private ToolStripMenuItem exportToRepomixLeanToolStripMenuItem;
+        private ToolStripMenuItem llmHandoffPackToolStripMenuItem;
+        private ToolStripMenuItem llmProjectOverviewToolStripMenuItem;
         private ToolStripMenuItem helpToolStripMenuItem;
         private ToolStripMenuItem aboutToolStripMenuItem;
 
@@ -83,6 +86,9 @@ namespace Vectool.OaiUI
             fileSizeSummaryToolStripMenuItem = new ToolStripMenuItem();
             runTestsToolStripMenuItem = new ToolStripMenuItem();
             exportToRepomixToolStripMenuItem = new ToolStripMenuItem();
+            exportToRepomixLeanToolStripMenuItem = new ToolStripMenuItem();
+            llmHandoffPackToolStripMenuItem = new ToolStripMenuItem();
+            llmProjectOverviewToolStripMenuItem = new ToolStripMenuItem();
             helpToolStripMenuItem = new ToolStripMenuItem();
             aboutToolStripMenuItem = new ToolStripMenuItem();
             tabControl1 = new TabControl();
@@ -146,7 +152,10 @@ namespace Vectool.OaiUI
     getGitChangesToolStripMenuItem,
     fileSizeSummaryToolStripMenuItem,
     runTestsToolStripMenuItem,
-    exportToRepomixToolStripMenuItem }); 
+    exportToRepomixToolStripMenuItem,
+    exportToRepomixLeanToolStripMenuItem,
+    llmHandoffPackToolStripMenuItem,
+    llmProjectOverviewToolStripMenuItem }); 
             actionsToolStripMenuItem.Name = "actionsToolStripMenuItem";
             actionsToolStripMenuItem.Size = new Size(59, 20);
             actionsToolStripMenuItem.Text = "&Actions";
@@ -188,6 +197,24 @@ namespace Vectool.OaiUI
             exportToRepomixToolStripMenuItem.ShortcutKeys = Keys.Control | Keys.R;
             exportToRepomixToolStripMenuItem.Size = new Size(209, 22);
             exportToRepomixToolStripMenuItem.Text = "Export to Repomix";
+            // 
+            // exportToRepomixLeanToolStripMenuItem
+            // 
+            exportToRepomixLeanToolStripMenuItem.Name = "exportToRepomixLeanToolStripMenuItem";
+            exportToRepomixLeanToolStripMenuItem.Size = new Size(209, 22);
+            exportToRepomixLeanToolStripMenuItem.Text = "Repomix Export (Lean)";
+            // 
+            // llmHandoffPackToolStripMenuItem
+            // 
+            llmHandoffPackToolStripMenuItem.Name = "llmHandoffPackToolStripMenuItem";
+            llmHandoffPackToolStripMenuItem.Size = new Size(209, 22);
+            llmHandoffPackToolStripMenuItem.Text = "LLM Handoff Pack";
+            // 
+            // llmProjectOverviewToolStripMenuItem
+            // 
+            llmProjectOverviewToolStripMenuItem.Name = "llmProjectOverviewToolStripMenuItem";
+            llmProjectOverviewToolStripMenuItem.Size = new Size(209, 22);
+            llmProjectOverviewToolStripMenuItem.Text = "LLM Project Overview";
             // 
             // helpToolStripMenuItem
             // 

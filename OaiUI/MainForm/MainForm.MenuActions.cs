@@ -277,37 +277,21 @@ namespace Vectool.OaiUI
         }
         /// <summary>Handler for Export to Repomix menu item (Ctrl+R).</summary>
         private async void exportToRepomixToolStripMenuItemClick(object? sender, EventArgs e)
+            => await ExportSelectedFolderWithRepomixAsync(new RepomixOptions(), string.Empty).ConfigureAwait(true);
+
+        /// <summary>Handler for Repomix Export (Lean): signatures only, no comments, no empty lines.</summary>
+        private async void exportToRepomixLeanToolStripMenuItemClick(object? sender, EventArgs e)
+            => await ExportSelectedFolderWithRepomixAsync(RepomixOptions.Lean, "_lean").ConfigureAwait(true);
+
+        private async Task ExportSelectedFolderWithRepomixAsync(RepomixOptions options, string suffix)
         {
-            if (selectedFolders.Count == 0)
-            {
-                userInterface.ShowMessage(
-                    "Please select one or more folders first.",
-                    "No Folders Selected",
-                    MessageType.Warning);
-                return;
-            }
+            if (!EnsureFoldersSelected()) return;
 
-            var vsName = SanitizeFileName(comboBoxVectorStores.SelectedItem?.ToString() ?? "default");
-            var branchName = SanitizeFileName(await GetCurrentBranchNameAsync().ConfigureAwait(true));
-
-            var defaultFileName = RecentFilesOutputManager.Factory().BuildOutputPath(
-                $"{vsName}_{branchName}",
-                RecentFileType.Repomix_Xml);
+            var outputPath = await AskRepomixOutputPathAsync("Save Repomix Export As...", suffix).ConfigureAwait(true);
+            if (outputPath == null) return;
 
             // ✅ Repomix expects to run in the target directory, so use first selected folder as target
             var targetDirectory = selectedFolders.First();
-
-            using var saveFileDialog = new SaveFileDialog
-            {
-                Title = "Save Repomix Export As...",
-                Filter = "XML files (*.xml)|*.xml|All files (*.*)|*.*",
-                FileName = defaultFileName
-            };
-
-            if (saveFileDialog.ShowDialog() != DialogResult.OK)
-                return;
-
-            var outputPath = saveFileDialog.FileName;
             var config = GetCurrentVectorStoreConfig();
 
             try
@@ -317,26 +301,126 @@ namespace Vectool.OaiUI
                     targetDirectory,
                     outputPath,
                     config,
+                    options,
                     CancellationToken.None).ConfigureAwait(true);
 
-                if (result != null)
-                {
-                    userInterface.ShowMessage(
-                        $"Successfully generated Repomix export at:\n{result}",
-                        "Success",
-                        MessageType.Information);
-
-                    // ✅ Refresh recent files panel
-                    recentFilesPanel.RefreshList();
-                }
+                ShowRepomixSuccess(result, "Successfully generated Repomix export at:");
             }
             catch (Exception ex)
             {
-                userInterface.ShowMessage(
-                    $"An error occurred: {ex.Message}",
-                    "Error",
-                    MessageType.Error);
+                userInterface.ShowMessage($"An error occurred: {ex.Message}", "Error", MessageType.Error);
             }
+        }
+
+        /// <summary>Handler for LLM Handoff Pack: instructions + active feature folder + changed files + uncommitted diff.</summary>
+        private async void llmHandoffPackToolStripMenuItemClick(object? sender, EventArgs e)
+        {
+            if (!EnsureFoldersSelected()) return;
+
+            try
+            {
+                var builder = CreateHandoffPackBuilder();
+                var repoRoot = await builder.ResolveRepoRootAsync(selectedFolders.First()).ConfigureAwait(true);
+                if (repoRoot == null) return;
+
+                var docDir = Path.Combine(repoRoot, ".doc");
+                using var folderDialog = new FolderBrowserDialog
+                {
+                    Description = "Select the feature folder for the handoff pack",
+                    UseDescriptionForTitle = true,
+                    SelectedPath = builder.FindActiveFeatureFolder(repoRoot)
+                        ?? (Directory.Exists(docDir) ? docDir : repoRoot)
+                };
+                if (folderDialog.ShowDialog() != DialogResult.OK) return;
+
+                var outputPath = await AskRepomixOutputPathAsync("Save LLM Handoff Pack As...", "_handoff").ConfigureAwait(true);
+                if (outputPath == null) return;
+
+                var branch = await GetCurrentBranchNameAsync().ConfigureAwait(true);
+                var onBase = branch is "master" or "main";
+
+                var result = await builder.BuildAsync(repoRoot, folderDialog.SelectedPath, outputPath).ConfigureAwait(true);
+                ShowRepomixSuccess(
+                    result,
+                    "Successfully generated handoff pack at:",
+                    onBase ? "You are on the base branch: only uncommitted and untracked files were included.\n" : null,
+                    "Check the pack for secrets before uploading it.");
+            }
+            catch (Exception ex)
+            {
+                userInterface.ShowMessage($"An error occurred: {ex.Message}", "Error", MessageType.Error);
+            }
+        }
+
+        /// <summary>Handler for LLM Project Overview: whole repository, compressed, with the project CLAUDE.md.</summary>
+        private async void llmProjectOverviewToolStripMenuItemClick(object? sender, EventArgs e)
+        {
+            if (!EnsureFoldersSelected()) return;
+
+            try
+            {
+                var builder = CreateHandoffPackBuilder();
+                var repoRoot = await builder.ResolveRepoRootAsync(selectedFolders.First()).ConfigureAwait(true);
+                if (repoRoot == null) return;
+
+                var outputPath = await AskRepomixOutputPathAsync("Save LLM Project Overview As...", "_overview").ConfigureAwait(true);
+                if (outputPath == null) return;
+
+                var result = await builder.BuildOverviewAsync(repoRoot, outputPath).ConfigureAwait(true);
+                ShowRepomixSuccess(result, "Successfully generated project overview at:");
+            }
+            catch (Exception ex)
+            {
+                userInterface.ShowMessage($"An error occurred: {ex.Message}", "Error", MessageType.Error);
+            }
+        }
+
+        private HandoffPackBuilder CreateHandoffPackBuilder()
+            => new(new RepomixHandler(userInterface, recentFilesManager), new VecTool.Core.GitRunner(selectedFolders.First()), userInterface);
+
+        private bool EnsureFoldersSelected()
+        {
+            if (selectedFolders.Count > 0) return true;
+
+            userInterface.ShowMessage(
+                "Please select one or more folders first.",
+                "No Folders Selected",
+                MessageType.Warning);
+            return false;
+        }
+
+        /// <summary>Shows the Save dialog with the default Repomix file name; null if cancelled.</summary>
+        private async Task<string?> AskRepomixOutputPathAsync(string title, string suffix)
+        {
+            var vsName = SanitizeFileName(comboBoxVectorStores.SelectedItem?.ToString() ?? "default");
+            var branchName = SanitizeFileName(await GetCurrentBranchNameAsync().ConfigureAwait(true));
+
+            var defaultFileName = RecentFilesOutputManager.Factory().BuildOutputPath(
+                $"{vsName}_{branchName}{suffix}",
+                RecentFileType.Repomix_Xml);
+
+            using var saveFileDialog = new SaveFileDialog
+            {
+                Title = title,
+                Filter = "XML files (*.xml)|*.xml|All files (*.*)|*.*",
+                FileName = defaultFileName
+            };
+
+            return saveFileDialog.ShowDialog() == DialogResult.OK ? saveFileDialog.FileName : null;
+        }
+
+        private void ShowRepomixSuccess(RepomixResult? result, string headline, string? note = null, string? footer = null)
+        {
+            if (result == null) return; // the handler already showed the reason
+
+            var tokens = result.TotalTokens is { } n ? $"~{n:N0} tokens" : "token count unknown";
+            userInterface.ShowMessage(
+                $"{headline}\n{result.OutputPath}\n({tokens})\n{note}{footer}".TrimEnd(),
+                "Success",
+                MessageType.Information);
+
+            // ✅ Refresh recent files panel
+            recentFilesPanel.RefreshList();
         }
 
     }

@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Repomix Export (Lean)** menu action: `--compress --remove-comments --remove-empty-lines`.
+- **LLM Handoff Pack** menu action: instruction header (handoff text + user and project `CLAUDE.md`), active feature folder, changed files in full, uncommitted diff.
+- **LLM Project Overview** menu action: whole repository, compressed, with the project `CLAUDE.md`.
+- Repomix success messages show the token count reported by Repomix.
+- `IGitRunner`: `GetRepoRootAsync`, `GetChangedFilesAsync`, `BranchExistsAsync`; `GitRunner` now implements it.
+
+---
+
 ## [4.5.25.1101] - 2025-11-01
 
 Major architectural refactoring with modular project reorganization, new feature suite, and breaking changes. This version represents a significant evolution toward a more maintainable, testable codebase.

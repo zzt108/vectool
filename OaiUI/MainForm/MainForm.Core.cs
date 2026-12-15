@@ -87,6 +87,9 @@ namespace Vectool.OaiUI
             fileSizeSummaryToolStripMenuItem.Click += fileSizeSummaryToolStripMenuItem_Click;
             runTestsToolStripMenuItem.Click += runTestsToolStripMenuItem_Click;
             exportToRepomixToolStripMenuItem.Click += exportToRepomixToolStripMenuItemClick;
+            exportToRepomixLeanToolStripMenuItem.Click += exportToRepomixLeanToolStripMenuItemClick;
+            llmHandoffPackToolStripMenuItem.Click += llmHandoffPackToolStripMenuItemClick;
+            llmProjectOverviewToolStripMenuItem.Click += llmProjectOverviewToolStripMenuItemClick;
             exitToolStripMenuItem.Click += exitToolStripMenuItem_Click;
 
             // ✅ Form controls

@@ -66,6 +66,19 @@ stop
 - **Drag & Drop**: Drag a file directly from the list into your Browser (ChatGPT/Claude).
 - **Persistence**: Remembers files for 30 days (configurable).
 
+### 5. Repomix and LLM handoff (`Actions` menu)
+
+Needs [Repomix](https://github.com/yamadashy/repomix) (`npm i -g repomix`, or Node.js for `npx`). Version 1.8.0 is tested. Every success message shows the token count Repomix reported.
+
+- **Export to Repomix** (`Ctrl+R`): the selected folder as one XML file.
+- **Repomix Export (Lean)**: same flow, but compressed: signatures only (method bodies dropped), no comments, no empty lines. Good for questions, not for editing. TypeScript, JavaScript, Java and C# are compressed; Kotlin stays whole.
+- **LLM Project Overview**: the whole git repository (not only the selected folders), compressed like the lean export, with the project `CLAUDE.md` as header. Use it to ask another LLM chat general questions about the project. If the token count is too large, use the lean export of single folders instead.
+- **LLM Handoff Pack**: for when Claude Code is unavailable and another LLM chat has to continue the feature. One file with: an instruction header (handoff text + your `~/.claude/CLAUDE.md` + the project `CLAUDE.md`), the active feature folder under `.doc/` (you confirm or change it in a folder dialog), the files changed on the branch against `master` (else `main`) in full, plus untracked files, and the uncommitted diff. On the base branch itself only uncommitted and untracked files appear.
+
+> **Check the pack before you upload it.** The handoff pack includes untracked files, and `.env`-style files are left out only if they are in `.gitignore`. Repomix's own secret scan stays on, but it is not a guarantee. A folder or file name containing `{` `,` `}` (like `{a,b}`) cannot be matched by Repomix and is left out; VecTool warns about it.
+
+The handoff and overview actions need git (the folder must be inside a repository).
+
 ## Configuration
 
 ### Exclusion Rules
