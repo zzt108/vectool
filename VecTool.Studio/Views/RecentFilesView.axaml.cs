@@ -6,6 +6,8 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using VecTool.Studio.ViewModels.RecentFiles;
 
 namespace VecTool.Studio.Views;
@@ -219,6 +221,12 @@ public partial class RecentFilesView : UserControl
         try
         {
             await DragDrop.DoDragDropAsync(e, transfer, DragDropEffects.Copy);
+        }
+        catch (Exception ex)
+        {
+            // async void: an escaping exception would end the app.
+            (Application.Current as App)?.ServiceProvider.GetService<ILogger<RecentFilesView>>()
+                ?.LogError(ex, "Dragging {Count} files out failed", files.Count);
         }
         finally
         {

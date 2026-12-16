@@ -48,5 +48,32 @@ namespace Tests.RecentFiles
             read.ShouldNotBeNull();
             read.ShouldBe(json);
         }
+
+        [Test]
+        public void Write_Over_Existing_File_Should_Keep_Only_New_Content_And_No_Temp_File()
+        {
+            var cfg = new RecentFilesConfig(10, 15, _root);
+            var store = new FileRecentFilesStore(cfg);
+
+            store.Write("[\"old content that is longer than the new one\"]");
+            store.Write("[]");
+
+            store.Read().ShouldBe("[]");
+            Directory.GetFiles(_root, "*.tmp").ShouldBeEmpty();
+        }
+
+        [Test]
+        public void Write_When_It_Fails_Should_Throw_And_Keep_The_Old_File()
+        {
+            var cfg = new RecentFilesConfig(10, 15, _root);
+            var store = new FileRecentFilesStore(cfg);
+            store.Write("[\"old\"]");
+
+            // A directory at the temp file's path makes the write fail before the target is touched.
+            Directory.CreateDirectory($"{cfg.StorageFilePath}.{Environment.ProcessId}.tmp");
+
+            Should.Throw<IOException>(() => store.Write("[\"new\"]"));
+            store.Read().ShouldBe("[\"old\"]");
+        }
     }
 }
