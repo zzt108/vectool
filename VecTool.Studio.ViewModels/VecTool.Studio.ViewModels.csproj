@@ -18,4 +18,8 @@
     <ProjectReference Include="..\RecentFiles\RecentFiles.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="VecTool.Studio.Tests" />
+  </ItemGroup>
+
 </Project>

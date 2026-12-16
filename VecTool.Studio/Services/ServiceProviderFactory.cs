@@ -12,7 +12,10 @@ using VecTool.Handlers;
 using VecTool.Handlers.Traversal;
 using VecTool.RecentFiles;
 using VecTool.Studio.Versioning;
+using System.Configuration;
 using VecTool.Studio.ViewModels;
+using VecTool.Studio.ViewModels.RecentFiles;
+using VecTool.Studio.ViewModels.RecentFiles.IO;
 using VecTool.Studio.ViewModels.Seams;
 
 namespace VecTool.Studio.Services;
@@ -104,9 +107,11 @@ public static class ServiceProviderFactory
         services.AddSingleton<ILastSelectionService>(_ => new LastSelectionService());
 
         // Real recent files manager, as OaiUI (MainForm.Core)
-        services.AddSingleton<IRecentFilesManager>(_ =>
+        // One config instance, shared by the manager and the watched-folder service.
+        services.AddSingleton(_ => RecentFilesConfig.FromAppConfig());
+        services.AddSingleton<IRecentFilesManager>(sp =>
         {
-            var config = RecentFilesConfig.FromAppConfig();
+            var config = sp.GetRequiredService<RecentFilesConfig>();
             Directory.CreateDirectory(config.OutputPath);
             var manager = new RecentFilesManager(config, new FileRecentFilesStore(config));
             manager.Load();
@@ -118,6 +123,12 @@ public static class ServiceProviderFactory
         services.AddSingleton<IHandlerFactory, HandlerFactory>();
         services.AddSingleton<ISolutionFinder, SolutionFinder>();
         services.AddSingleton<IAppShell, AvaloniaAppShell>();
+
+        // Recent files + watched folders (S4)
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IWatchedFileSystem, WatchedFileSystem>();
+        services.AddSingleton<IFolderWatcher>(sp => new FileSystemFolderWatcher(sp.GetRequiredService<ILogger<FileSystemFolderWatcher>>()));
+        services.AddSingleton(_ => new WatchedFileFilter(ConfigurationManager.AppSettings["watchedFilePatterns"]));
     }
 
     private static void RegisterUiServices(IServiceCollection services)
@@ -131,7 +142,12 @@ public static class ServiceProviderFactory
         services.AddSingleton<ShellUiSink>();
         services.AddSingleton<IUserInterface, AvaloniaUserInterface>();
 
+        services.AddSingleton<IFileShellService, AvaloniaFileShellService>();
+        services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
+
         services.AddSingleton<FolderProfileViewModel>();
+        services.AddSingleton<WatchedFolderService>();
+        services.AddSingleton<RecentFilesViewModel>();
         services.AddSingleton<ActionRunner>();
         services.AddSingleton<ActionsViewModel>();
         services.AddSingleton<MainWindowViewModel>();

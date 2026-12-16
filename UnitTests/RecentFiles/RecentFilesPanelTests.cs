@@ -169,6 +169,11 @@ namespace UnitTests.UI.RecentFiles
                 // Not used in these tests
             }
 
+            public void RegisterGeneratedFiles(IEnumerable<RecentFileRegistration> files)
+            {
+                // Not used in these tests
+            }
+
             public int CleanupExpiredFiles(DateTime? nowUtc = null) => 0;
 
             public void Save() => throw new NotImplementedException();

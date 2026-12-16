@@ -1,8 +1,9 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:VecTool.Studio.ViewModels"
+        xmlns:views="using:VecTool.Studio.Views"
         mc:Ignorable="d"
         d:DesignWidth="800"
         d:DesignHeight="450"
@@ -55,21 +56,37 @@
       </Grid>
     </Border>
 
-    <Grid Margin="16" RowDefinitions="Auto,Auto,*" ColumnDefinitions="*" DataContext="{Binding Folders}" x:DataType="vm:FolderProfileViewModel">
-      <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
-        <TextBlock Text="Vector store:" VerticalAlignment="Center" />
-        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="240" />
-        <TextBox Text="{Binding NewProfileName}" Watermark="New vector store name" MinWidth="200" />
-        <Button Content="Create" Command="{Binding CreateProfileCommand}" />
-        <Button Content="Remove" Command="{Binding RemoveProfileCommand}" />
-      </StackPanel>
+    <TabControl>
+      <TabItem Header="Recent Files" IsSelected="True">
+        <views:RecentFilesView DataContext="{Binding RecentFiles}" />
+      </TabItem>
 
-      <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,8" Spacing="8">
-        <TextBlock Text="Selected folders" FontWeight="Bold" VerticalAlignment="Center" />
-        <Button Content="Select Folders..." Command="{Binding AddFolderCommand}" />
-      </StackPanel>
+      <TabItem Header="Main">
+        <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto,*" ColumnDefinitions="*" DataContext="{Binding Folders}" x:DataType="vm:FolderProfileViewModel">
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Vector store:" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="240" />
+            <TextBox Text="{Binding NewProfileName}" Watermark="New vector store name" MinWidth="200" />
+            <Button Content="Create" Command="{Binding CreateProfileCommand}" />
+            <Button Content="Remove" Command="{Binding RemoveProfileCommand}" />
+          </StackPanel>
 
-      <ListBox Grid.Row="2" ItemsSource="{Binding SelectedFolders}" />
-    </Grid>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,8" Spacing="8">
+            <TextBlock Text="Selected folders" FontWeight="Bold" VerticalAlignment="Center" />
+            <Button Content="Select Folders..." Command="{Binding AddFolderCommand}" />
+          </StackPanel>
+
+          <ListBox Grid.Row="2" ItemsSource="{Binding SelectedFolders}" />
+
+          <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,8" Spacing="8">
+            <TextBlock Text="Watched folders" FontWeight="Bold" VerticalAlignment="Center" />
+            <Button Content="Add Watched Folder..." Command="{Binding AddWatchedFolderCommand}" />
+            <Button Content="Remove Watched Folder" Command="{Binding RemoveWatchedFolderCommand}" />
+          </StackPanel>
+
+          <ListBox Grid.Row="4" ItemsSource="{Binding WatchedFolders}" SelectedItem="{Binding SelectedWatchedFolder}" />
+        </Grid>
+      </TabItem>
+    </TabControl>
   </DockPanel>
 </Window>

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LogCtxShared;
@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using VecTool.Configuration;
 using VecTool.Configuration.Services;
 using VecTool.Handlers;
+using VecTool.Studio.ViewModels.RecentFiles;
 using VecTool.Studio.ViewModels.Seams;
 
 namespace VecTool.Studio.ViewModels;
@@ -47,6 +48,19 @@ public sealed partial class FolderProfileViewModel : ObservableObject
     private string _newProfileName = string.Empty;
 
     public bool HasFolders => SelectedFolders.Count > 0;
+
+    /// <summary>Watched folders of the selected profile.</summary>
+    public ObservableCollection<string> WatchedFolders { get; } = new();
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveWatchedFolderCommand))]
+    private string? _selectedWatchedFolder;
+
+    /// <summary>All profiles by name. UI thread only.</summary>
+    public IReadOnlyDictionary<string, VectorStoreConfig> AllProfiles => _all;
+
+    /// <summary>Raised after every successful save.</summary>
+    public event EventHandler? ProfilesChanged;
 
     /// <summary>The selected profile's config, else a default one.</summary>
     public VectorStoreConfig CurrentConfig =>
@@ -90,6 +104,8 @@ public sealed partial class FolderProfileViewModel : ObservableObject
     private void ApplySelection(string? name, bool remember)
     {
         SelectedFolders.Clear();
+        WatchedFolders.Clear();
+        SelectedWatchedFolder = null;
         if (name is null || !_all.TryGetValue(name, out var cfg))
         {
             return;
@@ -98,6 +114,11 @@ public sealed partial class FolderProfileViewModel : ObservableObject
         foreach (var folder in cfg.FolderPaths ?? new List<string>())
         {
             SelectedFolders.Add(folder);
+        }
+
+        foreach (var folder in cfg.WatchedFolders)
+        {
+            WatchedFolders.Add(folder);
         }
 
         if (remember)
@@ -128,15 +149,8 @@ public sealed partial class FolderProfileViewModel : ObservableObject
         config.FolderPaths = new List<string>();
         _all[name] = config;
 
-        try
+        if (!await TrySaveAsync(() => _all.Remove(name), "Could not save the new vector store"))
         {
-            _store.SaveAll(_all);
-        }
-        catch (Exception ex)
-        {
-            _all.Remove(name);
-            _logger.LogError(ex, "Saving new vector store '{Name}' failed", name);
-            await _dialogs.ShowMessageAsync("Error", $"Could not save the new vector store: {ex.Message}", MessageType.Error);
             return;
         }
 
@@ -168,15 +182,8 @@ public sealed partial class FolderProfileViewModel : ObservableObject
         }
 
         _all.Remove(name);
-        try
+        if (!await TrySaveAsync(() => _all[name] = config, "Could not remove the vector store"))
         {
-            _store.SaveAll(_all);
-        }
-        catch (Exception ex)
-        {
-            _all[name] = config;
-            _logger.LogError(ex, "Removing vector store '{Name}' failed", name);
-            await _dialogs.ShowMessageAsync("Error", $"Could not remove the vector store: {ex.Message}", MessageType.Error);
             return;
         }
 
@@ -211,16 +218,96 @@ public sealed partial class FolderProfileViewModel : ObservableObject
         config.FolderPaths.Add(folder);
         SelectedFolders.Add(folder);
 
+        await TrySaveAsync(
+            () =>
+            {
+                config.FolderPaths.Remove(folder);
+                SelectedFolders.Remove(folder);
+            },
+            "Could not save the folder");
+    }
+
+    [RelayCommand]
+    private async Task AddWatchedFolderAsync()
+    {
+        using Props p = _logger.SetContext().Add("CommandName", "AddWatchedFolder");
+
+        if (SelectedProfile is null || !_all.TryGetValue(SelectedProfile, out var config))
+        {
+            await _dialogs.ShowMessageAsync("No Vector Store", "Please select or create a vector store first.", MessageType.Warning);
+            return;
+        }
+
+        var folder = PathUtil.TryNormalize(await _dialogs.PickFolderAsync("Select a folder to watch", null));
+        if (folder is null
+            || config.WatchedFolders.Any(existing => folder.Equals(PathUtil.TryNormalize(existing), StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        // Stored and shown as %APPDATA%\... where possible; readers expand it through PathUtil.TryNormalize.
+        var stored = PathUtil.ContractKnownFolders(folder);
+        config.WatchedFolders.Add(stored);
+        WatchedFolders.Add(stored);
+
+        await TrySaveAsync(
+            () =>
+            {
+                config.WatchedFolders.Remove(stored);
+                WatchedFolders.Remove(stored);
+            },
+            "Could not save the watched folder");
+    }
+
+    private bool HasSelectedWatchedFolder() => SelectedWatchedFolder is not null;
+
+    [RelayCommand(CanExecute = nameof(HasSelectedWatchedFolder))]
+    private async Task RemoveWatchedFolderAsync()
+    {
+        using Props p = _logger.SetContext().Add("CommandName", "RemoveWatchedFolder");
+
+        var folder = SelectedWatchedFolder;
+        if (folder is null || SelectedProfile is null || !_all.TryGetValue(SelectedProfile, out var config))
+        {
+            return;
+        }
+
+        var index = config.WatchedFolders.IndexOf(folder);
+        if (index < 0)
+        {
+            return;
+        }
+
+        config.WatchedFolders.RemoveAt(index);
+        WatchedFolders.RemoveAt(index);
+        SelectedWatchedFolder = null;
+
+        await TrySaveAsync(
+            () =>
+            {
+                config.WatchedFolders.Insert(index, folder);
+                WatchedFolders.Insert(index, folder);
+                SelectedWatchedFolder = folder;
+            },
+            "Could not remove the watched folder");
+    }
+
+    /// <summary>Saves all profiles; on failure rolls the change back and shows the error.</summary>
+    private async Task<bool> TrySaveAsync(Action rollback, string failure)
+    {
         try
         {
             _store.SaveAll(_all);
         }
         catch (Exception ex)
         {
-            config.FolderPaths.Remove(folder);
-            SelectedFolders.Remove(folder);
-            _logger.LogError(ex, "Saving folder '{Folder}' failed", folder);
-            await _dialogs.ShowMessageAsync("Error", $"Could not save the folder: {ex.Message}", MessageType.Error);
+            rollback();
+            _logger.LogError(ex, "{Failure}", failure);
+            await _dialogs.ShowMessageAsync("Error", $"{failure}: {ex.Message}", MessageType.Error);
+            return false;
         }
+
+        ProfilesChanged?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 }

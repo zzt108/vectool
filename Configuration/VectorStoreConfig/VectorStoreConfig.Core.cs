@@ -10,6 +10,15 @@ namespace VecTool.Configuration
         public List<string> FolderPaths { get; set; } = new List<string>();
         public List<string> ExcludedFiles { get; set; } = new List<string>();
         public List<string> ExcludedFolders { get; set; } = new List<string>();
+
+        private List<string> _watchedFolders = new();
+
+        /// <summary>Folders watched for new or changed files; they are not exported.</summary>
+        public List<string> WatchedFolders
+        {
+            get => _watchedFolders;
+            set => _watchedFolders = value ?? new List<string>();
+        }
         
         [JsonConstructor]
         public VectorStoreConfig()
@@ -63,7 +72,8 @@ namespace VecTool.Configuration
             {
                 FolderPaths = new List<string>(FolderPaths),
                 ExcludedFiles = new List<string>(ExcludedFiles),
-                ExcludedFolders = new List<string>(ExcludedFolders)
+                ExcludedFolders = new List<string>(ExcludedFolders),
+                WatchedFolders = new List<string>(WatchedFolders)
             };
         }
     }

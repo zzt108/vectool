@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:rf="using:VecTool.Studio.ViewModels.RecentFiles"
+             x:Class="VecTool.Studio.Views.RecentFilesView"
+             x:DataType="rf:RecentFilesViewModel"
+             x:CompileBindings="True"
+             DragDrop.AllowDrop="True">
+
+  <UserControl.Styles>
+    <!-- Cells take the row colour set in LoadingRow (file type, or grey for a missing file). -->
+    <Style Selector="DataGrid#FilesGrid DataGridCell">
+      <Setter Property="Foreground" Value="{Binding $parent[DataGridRow].Foreground}" />
+    </Style>
+    <Style Selector="DataGrid#FilesGrid DataGridRow.missing DataGridCell">
+      <Setter Property="FontStyle" Value="Italic" />
+    </Style>
+  </UserControl.Styles>
+
+  <!-- Transparent backgrounds keep the empty area under the rows a drop target. -->
+  <DockPanel Margin="8" Background="Transparent">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+      <TextBlock Text="Filter:" VerticalAlignment="Center" />
+      <TextBox Classes="clearButton" Text="{Binding FilterText}" Watermark="File name contains..." MinWidth="240" />
+      <ComboBox ItemsSource="{Binding ProjectFilters}"
+                SelectedItem="{Binding SelectedProjectFilter}"
+                MinWidth="200">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="rf:ProjectFilterOption">
+            <TextBlock Text="{Binding Display}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+    </StackPanel>
+
+    <TextBlock DockPanel.Dock="Bottom" Text="{Binding StatusText}" Foreground="Silver" Margin="0,6,0,0" />
+
+    <DataGrid x:Name="FilesGrid"
+              Background="Transparent"
+              ItemsSource="{Binding Items}"
+              SelectedItem="{Binding SelectedItem}"
+              SelectionMode="Extended"
+              IsReadOnly="True"
+              CanUserSortColumns="True"
+              CanUserResizeColumns="True"
+              CanUserReorderColumns="False"
+              HeadersVisibility="Column"
+              GridLinesVisibility="None">
+      <DataGrid.Columns>
+        <DataGridTextColumn x:DataType="rf:RecentFileItemViewModel" Header="File" Binding="{Binding FileName}" SortMemberPath="FileName" Width="*" />
+        <DataGridTextColumn x:DataType="rf:RecentFileItemViewModel" Header="Type" Binding="{Binding TypeText}" SortMemberPath="TypeText" Width="130" />
+        <DataGridTextColumn x:DataType="rf:RecentFileItemViewModel" Header="Size" Binding="{Binding SizeText}" SortMemberPath="SizeBytes" Width="90" />
+        <DataGridTextColumn x:DataType="rf:RecentFileItemViewModel" Header="Generated" Binding="{Binding GeneratedText}" SortMemberPath="GeneratedAt" Width="140" />
+        <DataGridTextColumn x:DataType="rf:RecentFileItemViewModel" Header="Project" Binding="{Binding Project}" SortMemberPath="Project" Width="160" />
+      </DataGrid.Columns>
+      <DataGrid.ContextMenu>
+        <ContextMenu>
+          <MenuItem Header="Open file in default app" Command="{Binding OpenFileCommand}" />
+          <MenuItem Header="Show in Explorer" Command="{Binding ShowInExplorerCommand}" />
+          <MenuItem Header="Copy path to clipboard" Command="{Binding CopyPathCommand}" />
+          <Separator />
+          <MenuItem Header="Remove from recent list" Command="{Binding RemoveCommand}" />
+        </ContextMenu>
+      </DataGrid.ContextMenu>
+    </DataGrid>
+  </DockPanel>
+</UserControl>
