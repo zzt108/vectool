@@ -13,6 +13,7 @@ using VecTool.Configuration.Logging;
 using VecTool.Handlers;
 using VecTool.Studio.Services;
 using VecTool.Studio.ViewModels;
+using VecTool.Studio.ViewModels.RecentFiles;
 
 namespace VecTool.Studio;
 
@@ -69,6 +70,9 @@ public partial class App : Application
             };
 
             logger.LogInformation("MainWindow created and assigned");
+
+            // After the main window is set: the scan posts UI work and the clipboard needs the window.
+            ServiceProvider.GetRequiredService<WatchedFolderService>().Start();
 
             // ✅ KEEP - Exit handler for proper disposal
             desktop.Exit += (_, __) =>

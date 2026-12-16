@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LogCtxShared;
@@ -245,14 +245,16 @@ public sealed partial class FolderProfileViewModel : ObservableObject
             return;
         }
 
-        config.WatchedFolders.Add(folder);
-        WatchedFolders.Add(folder);
+        // Stored and shown as %APPDATA%\... where possible; readers expand it through PathUtil.TryNormalize.
+        var stored = PathUtil.ContractKnownFolders(folder);
+        config.WatchedFolders.Add(stored);
+        WatchedFolders.Add(stored);
 
         await TrySaveAsync(
             () =>
             {
-                config.WatchedFolders.Remove(folder);
-                WatchedFolders.Remove(folder);
+                config.WatchedFolders.Remove(stored);
+                WatchedFolders.Remove(stored);
             },
             "Could not save the watched folder");
     }

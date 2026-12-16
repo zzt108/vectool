@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -26,6 +26,11 @@ public sealed partial class RecentFilesViewModel : ObservableObject
     private int _refreshPending;
     private bool _refreshDeferred;
     private bool _isDragging;
+    private bool _rebuildingProjectFilters;
+
+    // Paths of the last drop, checked against the filtered rows by the next rebuild.
+    private HashSet<string>? _droppedPaths;
+    private int _hiddenDropCount;
 
     public RecentFilesViewModel(
         IRecentFilesManager manager,
@@ -51,26 +56,27 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         _profiles.ProfilesChanged += OnProfilesChanged;
         watchedFolders.FilesRegistered += (_, _) => RequestRefresh();
 
-        RebuildProjectFilters();
         Rebuild();
     }
 
     public ObservableCollection<RecentFileItemViewModel> Items { get; } = new();
 
-    /// <summary>A null entry stands for "All projects".</summary>
-    public ObservableCollection<string?> ProjectFilters { get; } = new();
+    /// <summary><see cref="ProjectFilterOption.All"/> first, then the projects of the current rows.</summary>
+    public ObservableCollection<ProjectFilterOption> ProjectFilters { get; } = new() { ProjectFilterOption.All };
 
     [ObservableProperty]
     private string _filterText = string.Empty;
 
     [ObservableProperty]
-    private string? _selectedProjectFilter;
+    private ProjectFilterOption? _selectedProjectFilter = ProjectFilterOption.All;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenFileCommand), nameof(ShowInExplorerCommand), nameof(CopyPathCommand), nameof(RemoveCommand))]
     private RecentFileItemViewModel? _selectedItem;
 
-    public string StatusText => $"{Items.Count} files";
+    public string StatusText => _hiddenDropCount > 0
+        ? $"{Items.Count} of {_rows.Count} files shown ({_hiddenDropCount} added, hidden by the filter)"
+        : $"{Items.Count} files";
 
     /// <summary>The view's multi-selection; set by the view, restored by path after a rebuild.</summary>
     public IReadOnlyList<RecentFileItemViewModel> SelectedRows { get; set; } = Array.Empty<RecentFileItemViewModel>();
@@ -147,6 +153,8 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         try
         {
             _manager.RegisterGeneratedFiles(batch);
+            _droppedPaths = batch.Select(r => r.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _logger.LogInformation("Added {Count} dropped files", batch.Count);
         }
         catch (Exception ex)
         {
@@ -188,6 +196,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
             }
 
             _shell.OpenFile(path);
+            _logger.LogInformation("Opened '{Path}'", path);
         }
         catch (Exception ex)
         {
@@ -217,6 +226,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
             }
 
             _shell.ShowInExplorer(path);
+            _logger.LogInformation("Showed '{Path}' in Explorer", path);
         }
         catch (Exception ex)
         {
@@ -239,6 +249,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         try
         {
             await _shell.CopyTextAsync(path);
+            _logger.LogInformation("Copied path '{Path}'", path);
         }
         catch (Exception ex)
         {
@@ -261,6 +272,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         try
         {
             _manager.RemoveFile(path);
+            _logger.LogInformation("Removed '{Path}' from the list", path);
             RequestRefresh();
         }
         catch (Exception ex)
@@ -272,7 +284,22 @@ public sealed partial class RecentFilesViewModel : ObservableObject
 
     partial void OnFilterTextChanged(string value) => ApplyFilters();
 
-    partial void OnSelectedProjectFilterChanged(string? value) => ApplyFilters();
+    partial void OnSelectedProjectFilterChanged(ProjectFilterOption? value)
+    {
+        if (_rebuildingProjectFilters)
+        {
+            return;
+        }
+
+        if (value is null)
+        {
+            // The ComboBox clears its selection while its items are replaced: treat it as All.
+            SelectedProjectFilter = ProjectFilterOption.All;
+            return;
+        }
+
+        ApplyFilters();
+    }
 
     private void OnShellStateChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -282,24 +309,40 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         }
     }
 
-    private void OnProfilesChanged(object? sender, EventArgs e)
-    {
-        RebuildProjectFilters();
-        RequestRefresh();
-    }
+    private void OnProfilesChanged(object? sender, EventArgs e) => RequestRefresh();
 
+    /// <summary>All + the distinct projects of the rows; replaced only when the names change, selection kept by name.</summary>
     private void RebuildProjectFilters()
     {
-        var selected = SelectedProjectFilter;
-
-        ProjectFilters.Clear();
-        ProjectFilters.Add(null);
-        foreach (var name in _profiles.AllProfiles.Keys.Order(StringComparer.OrdinalIgnoreCase))
+        var names = _rows
+            .Select(row => row.Project)
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (ProjectFilters.Skip(1).Select(option => option.Name!).SequenceEqual(names, StringComparer.Ordinal))
         {
-            ProjectFilters.Add(name);
+            return;
         }
 
-        SelectedProjectFilter = selected is not null && ProjectFilters.Contains(selected) ? selected : null;
+        var selectedName = SelectedProjectFilter?.Name;
+        _rebuildingProjectFilters = true;
+        try
+        {
+            ProjectFilters.Clear();
+            ProjectFilters.Add(ProjectFilterOption.All);
+            foreach (var name in names)
+            {
+                ProjectFilters.Add(ProjectFilterOption.For(name));
+            }
+
+            SelectedProjectFilter = ProjectFilters.FirstOrDefault(option => option.Name is not null && option.Name == selectedName)
+                ?? ProjectFilterOption.All;
+        }
+        finally
+        {
+            _rebuildingProjectFilters = false;
+        }
     }
 
     private void RunPendingRefresh()
@@ -331,6 +374,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
             return;
         }
 
+        RebuildProjectFilters();
         ApplyFilters();
     }
 
@@ -339,7 +383,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         var selectedPath = SelectedItem?.FilePath;
         var selectedPaths = SelectedRows.Select(row => row.FilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var text = FilterText?.Trim() ?? string.Empty;
-        var project = SelectedProjectFilter;
+        var project = SelectedProjectFilter?.Name;
 
         Items.Clear();
         foreach (var row in _rows)
@@ -350,6 +394,11 @@ public sealed partial class RecentFilesViewModel : ObservableObject
                 Items.Add(row);
             }
         }
+
+        _hiddenDropCount = _droppedPaths is null
+            ? 0
+            : _droppedPaths.Count(path => !Items.Any(row => row.FilePath.Equals(path, StringComparison.OrdinalIgnoreCase)));
+        _droppedPaths = null;
 
         SelectedRows = Items.Where(row => selectedPaths.Contains(row.FilePath)).ToList();
         SelectedItem = selectedPath is null

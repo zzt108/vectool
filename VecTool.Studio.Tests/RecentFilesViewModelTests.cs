@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -153,12 +153,12 @@ public class RecentFilesViewModelTests
     {
         var vm = CreateWithThree();
 
-        vm.SelectedProjectFilter = "Beta";
+        vm.SelectedProjectFilter = Option(vm, "Beta");
         Names(vm).ShouldBe(new[] { "Alpha.md", "gone.md" });
         vm.FilterText = "gone";
         Names(vm).ShouldBe(new[] { "gone.md" });
         vm.FilterText = "";
-        vm.SelectedProjectFilter = null;
+        vm.SelectedProjectFilter = ProjectFilterOption.All;
 
         vm.StatusText.ShouldBe("3 files");
     }
@@ -168,25 +168,59 @@ public class RecentFilesViewModelTests
     {
         var vm = CreateWithThree();
 
-        vm.SelectedProjectFilter = "All";
+        vm.SelectedProjectFilter = Option(vm, "All");
 
         Names(vm).ShouldBe(new[] { "beta.md" });
+    }
+
+    [Test]
+    public void Filter_NullSelection_MeansAll()
+    {
+        var vm = CreateWithThree();
+        vm.SelectedProjectFilter = Option(vm, "Beta");
+
+        vm.SelectedProjectFilter = null;
+
+        vm.SelectedProjectFilter.ShouldBe(ProjectFilterOption.All);
+        vm.StatusText.ShouldBe("3 files");
     }
 
     // ---- List.ProjectFilters
 
     [Test]
-    public async Task ProjectFilters_SelectedProfileRemoved_BackToNull()
+    public async Task ProjectFilters_SelectedProjectLosesItsRows_BackToAll()
     {
         var vm = CreateWithThree();
-        vm.ProjectFilters.ShouldBe(new[] { null, "All", "Beta" });
-        vm.SelectedProjectFilter = "Beta";
+        Displays(vm).ShouldBe(new[] { "All projects", "All", "Beta" });
+        vm.SelectedProjectFilter = Option(vm, "Beta");
 
         await _folders.RemoveProfileCommand.ExecuteAsync(null);
 
-        vm.ProjectFilters.ShouldBe(new[] { null, "All" });
-        vm.SelectedProjectFilter.ShouldBeNull();
+        Displays(vm).ShouldBe(new[] { "All projects", "All" });
+        vm.SelectedProjectFilter.ShouldBe(ProjectFilterOption.All);
     }
+
+    [Test]
+    public void ProjectFilters_OnlyProjectsWithRows_AllFirst()
+    {
+        var vm = CreateWithThree();
+
+        vm.ProjectFilters[0].ShouldBe(ProjectFilterOption.All);
+        vm.ProjectFilters.Skip(1).Select(o => o.Name).ShouldBe(new[] { "All", "Beta" });
+    }
+
+    [Test]
+    public void ProjectFilters_ProfileNamedAllProjects_IsSeparateFromAll()
+    {
+        ProjectFilterOption.For("All projects").ShouldNotBe(ProjectFilterOption.All);
+        ProjectFilterOption.All.Name.ShouldBeNull();
+    }
+
+    private static ProjectFilterOption Option(RecentFilesViewModel vm, string name) =>
+        vm.ProjectFilters.Single(o => o.Name == name);
+
+    private static string[] Displays(RecentFilesViewModel vm) =>
+        vm.ProjectFilters.Select(o => o.Display).ToArray();
 
     // ---- List.Refresh
 
@@ -415,6 +449,51 @@ public class RecentFilesViewModelTests
 
         _batches.ShouldBeEmpty();
         _reads.ShouldBe(0);
+    }
+
+    [Test]
+    public void Drop_HiddenByFilter_StatusSaysSo()
+    {
+        var vm = CreateWithDropListing();
+        vm.FilterText = "Alpha";
+
+        vm.AddDroppedFiles(new[] { @"C:\d\a.md" });
+
+        Names(vm).ShouldBe(new[] { "Alpha.md" });
+        vm.StatusText.ShouldBe("1 of 4 files shown (1 added, hidden by the filter)");
+    }
+
+    [Test]
+    public void Drop_Visible_PlainStatus()
+    {
+        var vm = CreateWithDropListing();
+
+        vm.AddDroppedFiles(new[] { @"C:\d\a.md" });
+
+        vm.StatusText.ShouldBe("4 files");
+    }
+
+    [Test]
+    public void Drop_HiddenThenFilterChanges_PlainStatus()
+    {
+        var vm = CreateWithDropListing();
+        vm.FilterText = "Alpha";
+        vm.AddDroppedFiles(new[] { @"C:\d\a.md" });
+
+        vm.FilterText = "";
+
+        vm.StatusText.ShouldBe("4 files");
+    }
+
+    /// <summary>Three listed rows; a registered batch shows up in the list.</summary>
+    private RecentFilesViewModel CreateWithDropListing()
+    {
+        var vm = CreateWithThree();
+        _manager.When(m => m.RegisterGeneratedFiles(Arg.Any<IEnumerable<RecentFileRegistration>>()))
+            .Do(call => _listed.AddRange(call.Arg<IEnumerable<RecentFileRegistration>>()
+                .Select(r => new RecentFileInfo(r.FilePath, Now, r.FileType, r.SourceFolders.ToList(), r.FileSizeBytes))));
+        _files.AddFile(@"C:\d\a.md", Now, 5);
+        return vm;
     }
 
     // ---- List.DragPaths

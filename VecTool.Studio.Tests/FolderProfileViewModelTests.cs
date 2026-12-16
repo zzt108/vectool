@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using NUnit.Framework;
@@ -354,6 +354,33 @@ public class FolderProfileViewModelTests
         _profiles["A"].WatchedFolders.ShouldBe(new[] { @"C:\w" });
         _store.Received(1).SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
         raised.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task AddWatchedFolder_UnderAppData_StoredWithVariable()
+    {
+        var picked = Path.Combine(Environment.GetEnvironmentVariable("APPDATA")!, "VecTool", "w");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(picked);
+        var vm = Create();
+
+        await vm.AddWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"%APPDATA%\VecTool\w" });
+        _profiles["A"].WatchedFolders.ShouldBe(new[] { @"%APPDATA%\VecTool\w" });
+    }
+
+    [Test]
+    public async Task AddWatchedFolder_DuplicateOfVariableForm_NothingSaved()
+    {
+        _profiles["A"].WatchedFolders.Add(@"%APPDATA%\VecTool\w");
+        var picked = Path.Combine(Environment.GetEnvironmentVariable("APPDATA")!, "VecTool", "w");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(picked);
+        var vm = Create();
+
+        await vm.AddWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"%APPDATA%\VecTool\w" });
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
     }
 
     [Test]

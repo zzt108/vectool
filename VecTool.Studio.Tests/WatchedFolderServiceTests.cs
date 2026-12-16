@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging.Abstractions;
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
@@ -57,6 +57,28 @@ public class WatchedFolderServiceTests
 
     [TearDown]
     public void TearDown() => _service?.Dispose();
+
+    private static readonly AsyncLocal<string?> CallerMarker = new();
+
+    // ---- Watch.Worker: the caller's async context (LogCtx scope) does not flow into the worker.
+
+    [Test]
+    public async Task Worker_DoesNotInheritCallerAsyncContext()
+    {
+        string? seen = "not called";
+        _manager.GetRecentFiles().Returns(_ =>
+        {
+            seen = CallerMarker.Value;
+            return _listed;
+        });
+        CallerMarker.Value = "caller scope";
+
+        _service = Create();
+        _service.Start();
+        await _service.WhenIdleAsync();
+
+        seen.ShouldBeNull();
+    }
 
     private async Task<WatchedFolderService> StartAsync(int maxCount = 200, int retentionDays = 30)
     {

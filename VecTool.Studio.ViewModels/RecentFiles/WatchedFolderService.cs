@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using VecTool.Core.Configuration;
 using VecTool.RecentFiles;
 using VecTool.Studio.ViewModels.Seams;
@@ -150,11 +150,15 @@ public sealed class WatchedFolderService : IDisposable
                 return;
             }
 
-            _tail = _tail.ContinueWith(
-                _ => Run(work),
-                CancellationToken.None,
-                TaskContinuationOptions.None,
-                TaskScheduler.Default);
+            // The caller's ExecutionContext (its LogCtx scope) must not flow into the worker's log lines.
+            using (ExecutionContext.SuppressFlow())
+            {
+                _tail = _tail.ContinueWith(
+                    _ => Run(work),
+                    CancellationToken.None,
+                    TaskContinuationOptions.None,
+                    TaskScheduler.Default);
+            }
         }
     }
 
