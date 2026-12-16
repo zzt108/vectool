@@ -81,7 +81,7 @@ The handoff and overview actions need git (the folder must be inside a repositor
 
 ## VecTool Studio (Avalonia preview)
 
-`VecTool.Studio` is the new Avalonia UI. It does not have all the features of the WinForms app yet; slices S1 and S2 cover:
+`VecTool.Studio` is the new Avalonia UI. It does not have all the features of the WinForms app yet; slices S1, S2 and S4 cover:
 
 - **Vector store profiles**: pick one from the drop-down, type a name and press **Create**, or press **Remove** to delete the selected profile (you are asked first; only the profile entry is removed, never the folders on disk). Your last selection is remembered.
 - **Folders**: add source folders to the selected profile.
@@ -89,7 +89,10 @@ The handoff and overview actions need git (the folder must be inside a repositor
 - **Actions menu** (same output naming as WinForms, each action asks where to save and ends with a success message; Cancel in any dialog stops quietly; all items are greyed out while one action runs):
   - **Convert to MD** (`Ctrl+M`), **Get Git Changes** (`Ctrl+G`, writes the git changes file and the MD export side by side), **File Size Summary** (`Ctrl+F`), **Run Tests** (`Ctrl+T`; with several `.sln` files you pick one first).
   - **Export to Repomix** (`Ctrl+R`), **Repomix Export (Lean)**, **LLM Handoff Pack** (you pick the feature folder first), **LLM Project Overview**. On the `master`/`main` branch the handoff message says only uncommitted and untracked files were included. Check the pack for secrets before uploading it.
-- Not yet in Studio: settings, recent files tab, prompts browser.
+- **Recent Files tab** (first tab, shown at startup): every generated file with its type (coloured as in WinForms), size, time and **Project** (the profile it belongs to: the profile that exported it, else the profile whose folders contain it). Type in the filter box to filter by file name (the x button clears it), pick a project in the drop-down to see only its files (it lists only projects that have files in the list), sort by clicking a column header (Size and Generated sort by value). A file deleted from disk turns grey and italic. Right-click a row for **Open file in default app**, **Show in Explorer**, **Copy path to clipboard**, **Remove from recent list** (removes the list entry only, never the file); double-click opens the file. Drag one or more rows into Explorer or a browser chat to copy the files there; drop files onto the list to add them (if a filter hides them, the status line says how many were added but hidden).
+- **Watched folders** (on the **Main** tab, per profile): **Add Watched Folder...** / **Remove Watched Folder**. A folder under your user profile is stored and shown with a variable, e.g. `%APPDATA%\VecTool\Generated\...` (also `%LOCALAPPDATA%`, `%USERPROFILE%`). Studio watches these folders (and their subfolders) while it runs, and at start-up adds the files that changed while it was closed (within the retention days). Only files matching `watchedFilePatterns` in `App.config` (default `*.md;*.xml`) are added; the profile's excluded folders and temp files are skipped. Watch specific folders such as a repo's `.doc` folder rather than a whole repo: the list holds at most 200 entries (`recentFilesMaxCount`), and a busy folder pushes older exports out.
+  - The WinForms app shares the same list but keeps only 30 entries (its own `recentFilesMaxCount`): once WinForms saves the list, the older entries are gone.
+- Not yet in Studio: settings, prompts browser.
 
 Profiles and recent files are shared with the WinForms app (`%APPDATA%\VecTool\`), so a profile created in one shows up in the other. Start it with `dotnet run --project VecTool.Studio/VecTool.Studio.csproj`; logs are in `VecTool.Studio\bin\Debug\net10.0-windows\Logs\`.
 

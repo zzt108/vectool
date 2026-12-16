@@ -244,3 +244,17 @@ R -> D : Post(refresh)
 D -> R : rebuild on UI thread (coalesced, keeps selection)
 @enduml
 ```
+
+## 7. Changes after the manual check (2026-12-16)
+
+Findings of `manual-check.md` (M1–M3) and the user's requests (R-a–R-c), agreed in chat:
+
+- **M1 + R-a, project filter options.** `ProjectFilters` becomes `ObservableCollection<ProjectFilterOption>`; `sealed record ProjectFilterOption(string? Name, string Display)` with `ProjectFilterOption.All` (`Name` null, `Display` "All projects"), `ToString()` → `Display`. `SelectedProjectFilter : ProjectFilterOption` (never null for the view; a null set by the `ComboBox` while its items are replaced counts as All). Options = All + the distinct non-null `Project` values of the current rows (not all profiles), ordered ignoring case; rebuilt on every rebuild of the rows, the collection is replaced only when the names change; the selection is kept by name, else All. A profile named "All projects" is no longer confused with the All option.
+- **M2, drop while filtered.** The view's root panel and the grid get `Background="Transparent"` so the empty area under the rows is hit-testable (the drop cursor was "no entry" with fewer rows). After a drop, the rebuild counts the dropped paths that are not in `Items`; when > 0, `StatusText` = `"{Items.Count} of {all rows} files shown ({n} added, hidden by the filter)"` (M4, re-check) until the filters change or the next rebuild.
+- **M3, command log.** Each command and the drop log one Info line on success (`Opened '{Path}'`, `Showed '{Path}' in Explorer`, `Copied path '{Path}'`, `Removed '{Path}' from the list`, `Added {Count} dropped files`), inside the existing `CommandName` scope.
+- **M5, worker log scope.** `WatchedFolderService.Enqueue` queues the worker continuation under `ExecutionContext.SuppressFlow()`, so a command's LogCtx scope (`AsyncLocal`) does not show up on worker log lines. Test (Watch.Worker): an `AsyncLocal` set by the caller is null inside the worker.
+- **R-b, filter clear button.** The filter `TextBox` gets the Fluent `clearButton` class.
+- **R-c, environment variables in watched folders.** `PathUtil.TryNormalize` expands environment variables first (`Environment.ExpandEnvironmentVariables`), so every reader (watcher, scan, project resolution, duplicate check) works on `%APPDATA%\...` entries. `PathUtil.ContractKnownFolders(path, variables)` replaces the longest matching value of `LOCALAPPDATA`, `APPDATA`, `USERPROFILE` at a segment boundary with `%NAME%` (case-insensitive, original case of the rest kept); an overload reads the process environment. `AddWatchedFolder` stores and shows the contracted form; the duplicate check compares expanded, normalized paths. Source folders (`FolderPaths`) are unchanged. WinForms does not read `WatchedFolders`.
+
+Tests (plain NUnit, rule names as §5): Path.Util (expand on normalize; contract: under `APPDATA` → `%APPDATA%\x`; under `LOCALAPPDATA` → `%LOCALAPPDATA%` not `%USERPROFILE%\AppData\Local`; `C:\Users\zztx` not contracted by `C:\Users\zzt`; outside → unchanged; equal to the value → `%APPDATA%`), Profile.AddWatchedFolder (stored contracted; duplicate of the expanded form → nothing saved), List.ProjectFilters (options from rows; All first; selection kept by name, else All; a profile named "All projects" is a separate option; null set → All), List.Drop (hidden by filter → status text; visible → plain status; filter change → plain status), List.Commands (Info log line is not asserted; logging is not tested).
+

@@ -6,6 +6,7 @@
 - **`RecentFilesOutputManager.BuildOutputPath` returns a bare file name without a date** (no folder), so WinForms' save dialog starts in the working directory. Studio works around it in `OutputPathSuggester`.
 - **Recent files entry has `fileSizeBytes: 0`** after an MD export (seen in the same check).
 - **`VecTool.Studio` NU1903: `Tmds.DBus.Protocol 0.21.2` (transitive via Avalonia) has a known high-severity advisory (GHSA-xrw6-gwf8-vvr9).** Bump Avalonia or pin a fixed version (found in S2 review, F5).
+- **Studio Recent Files: persist column widths and font size** (WinForms has `UiStateConfig` for its list). Out of scope in S4 (2026-12-16).
 
 ## From Avalonia parity S3 (skipped 2026-12-16)
 

@@ -54,21 +54,43 @@ Placement decision (spec §2 left it to Phase 2): `FileSystemFolderWatcher` and 
 
 ## F. Studio app (thin wrappers and view; covered by the manual check)
 
-- [ ] **T17 Package `Avalonia.Controls.DataGrid` 11.3.10** (approved 14b; **network restore — stop and ask before running it**). csproj reference + `App.axaml` theme include.
+- [x] **T17 Package `Avalonia.Controls.DataGrid` 11.3.10** (approved 14b; **network restore — stop and ask before running it**). csproj reference + `App.axaml` theme include.
   - **Verification:** `dotnet restore` + `dotnet build VecTool.sln` green; version matches the other Avalonia packages.
-- [ ] **T18 Spike: drag out with the new `DataTransfer` API.** Minimal drag of one `.md` file from a throwaway control (not committed if it fails): into Explorer and into a browser chat window, done by the user. Fallback per spec §3.5 (obsolete `DataObject` + `DataFormats.Files`).
+- [x] **T18 Spike: drag out with the new `DataTransfer` API.** Minimal drag of one `.md` file from a throwaway control (not committed if it fails): into Explorer and into a browser chat window, done by the user. Fallback per spec §3.5 (obsolete `DataObject` + `DataFormats.Files`).
   - **Verification:** the user confirms both drops; the chosen API is noted here.
-- [ ] **T19 Services.** `AvaloniaFileShellService`, `AvaloniaUiDispatcher`; `App.config` (`recentFilesMaxCount` 200, `watchedFilePatterns`); `ServiceProviderFactory` registrations (seams, one `RecentFilesConfig` shared with the manager factory, `TimeProvider.System`, `WatchedFileFilter`, `WatchedFolderService`, `RecentFilesViewModel`); `App.axaml.cs` calls `WatchedFolderService.Start()` after the main window is set.
+  - **Done (2026-12-16):** the user confirmed both drops (Explorer folder, browser chat). Chosen API: new `DataTransfer` + `DataTransferItem.CreateFile(IStorageFile)` + `DragDrop.DoDragDropAsync(e, transfer, DragDropEffects.Copy)`; no CS0618. Spike code removed, not committed.
+- [x] **T19 Services.** `AvaloniaFileShellService`, `AvaloniaUiDispatcher`; `App.config` (`recentFilesMaxCount` 200, `watchedFilePatterns`); `ServiceProviderFactory` registrations (seams, one `RecentFilesConfig` shared with the manager factory, `TimeProvider.System`, `WatchedFileFilter`, `WatchedFolderService`, `RecentFilesViewModel`); `App.axaml.cs` calls `WatchedFolderService.Start()` after the main window is set.
   - **Verification:** `dotnet build VecTool.sln` green, no new warnings in Studio.
-- [ ] **T20 Views.** `MainWindow.axaml` `TabControl` (Recent Files first + selected, Main with the watched folders list and its two buttons); `Views/RecentFilesView.axaml(.cs)` (filter box, project combo, Refresh, sortable multi-select `DataGrid`, status line, context menu, drag out, drop in, double-tap on rows only, right-click selects the row, `missing` row class); `Views/FileTypeBrushConverter` (WinForms colours).
+- [x] **T20 Views.** `MainWindow.axaml` `TabControl` (Recent Files first + selected, Main with the watched folders list and its two buttons); `Views/RecentFilesView.axaml(.cs)` (filter box, project combo, Refresh, sortable multi-select `DataGrid`, status line, context menu, drag out, drop in, double-tap on rows only, right-click selects the row, `missing` row class); `Views/FileTypeBrushConverter` (WinForms colours).
   - **Note (Phase 3):** the view must feed `SelectedRows` and reselect on `SelectionRestored`; check how the `ComboBox` shows the `null` item ("All projects").
   - **Verification:** `dotnet build` green; Studio starts: Recent Files tab first with the real list (smoke run by Claude: process starts and the log shows the watched-folder service started, no exception).
+  - **Done (2026-12-16):** build green, no new warnings; smoke run: log shows "MainWindow created and assigned" + "Watched folder service started", no ERROR/exception. Cells take the row colour through a `DataGridCell` style bound to `$parent[DataGridRow].Foreground` (theme-independent). `ComboBox` null item: `ItemTemplate` with `TargetNullValue='All projects'` + `PlaceholderText`; how it looks is checked in T23. A left press on a row of a multi-selection keeps the selection (collapses on release without drag), so several files can be dragged out. Drops are ignored while our own drag runs.
 
 ## G. Docs and closing
 
-- [ ] **T21 Docs.** `.doc/USER_GUIDE.md` (Studio Recent Files + watched folders, recommend specific folders such as `.doc`, WinForms trims the shared list to 30), `ChangeLog.md`, `CLAUDE.md` project line (S4 done), `.doc/plans-issues.md` (column width / font size persistence item).
+- [x] **T21 Docs.** `.doc/USER_GUIDE.md` (Studio Recent Files + watched folders, recommend specific folders such as `.doc`, WinForms trims the shared list to 30), `ChangeLog.md`, `CLAUDE.md` project line (S4 done), `.doc/plans-issues.md` (column width / font size persistence item).
   - **Verification:** entries present; no stale "no tab UI" text in `CLAUDE.md`.
-- [ ] **T22 Full regression.** `dotnet test VecTool.sln`; only the 5 known red `UnitTests` may fail.
+- [x] **T22 Full regression.** `dotnet test VecTool.sln`; only the 5 known red `UnitTests` may fail.
   - **Verification:** counts reported against the baseline (UnitTests 511 pass / 3 skipped / 5 fail; Studio tests as on `master` + new; Docx 3; Pdf 3).
-- [ ] **T23 (manual, with the user) Guided manual check.** Prepare per spec §5 and the Generated-folder rule: backups `*.s4-backup` of `vectorStoreFolders.json` and `recentFiles.json` (user approval), scratch folder `%APPDATA%\VecTool\Generated\vt-manual-check-s4\watched\`, test profile `vt-s4-check`; write `manual-check.md` with the steps of spec §5 "Proves".
+  - **Done (2026-12-16):** UnitTests 519 pass / 3 skipped / 5 fail (the 5 known: `ConvertSelectedFoldersToMDTests` x2, `MarkdownExportHandlerMockTests` x3); `VecTool.Studio.Tests` 160 pass; Docx 3; Pdf 3. +8 UnitTests from T1-T3.
+- [x] **T23 (manual, with the user) Guided manual check.** Prepare per spec §5 and the Generated-folder rule: backups `*.s4-backup` of `vectorStoreFolders.json` and `recentFiles.json` (user approval), scratch folder `%APPDATA%\VecTool\Generated\vt-manual-check-s4\watched\`, test profile `vt-s4-check`; write `manual-check.md` with the steps of spec §5 "Proves".
   - **Verification:** new `note.md` in the watched folder → row "note.md", Project `vt-s4-check` within ~1 s; `x.txt` and `bin\x.md` → no row; file written while Studio is closed appears after restart; the Studio log shows the registrations; drag out works into Explorer and a browser chat. Outcome recorded in `manual-check.md`.
+
+## H. Follow-ups from the manual check (spec §7)
+
+- [x] **T24 Project filter options (M1, R-a).** `ProjectFilterOption` record, options from the rows, selection by name, null → All; update the existing List.Filter / List.ProjectFilters tests; view `ComboBox` shows `Display` (no `TargetNullValue`, no placeholder).
+  - **Verification:** `RecentFilesViewModelTests` green.
+- [x] **T25 Drop while filtered (M2).** `Background="Transparent"` on the view's root panel and the grid; "hidden by the filter" status after a drop. Tests (List.Drop).
+  - **Verification:** new tests green; `dotnet build` green.
+- [x] **T26 Command log (M3) + filter clear button (R-b).** Info line per command and drop; `Classes="clearButton"` on the filter box.
+  - **Verification:** `dotnet build VecTool.sln` green; `VecTool.Studio.Tests` green.
+- [x] **T27 Environment variables in watched folders (R-c).** `PathUtil` expand + `ContractKnownFolders`; `AddWatchedFolder` stores the contracted form. Tests (Path.Util, Profile.AddWatchedFolder).
+  - **Verification:** new tests green; `FolderProfileViewModelTests`, `WatchedFolderServiceTests`, `ProjectResolverTests` green.
+- [x] **T28 Docs + full regression.** `USER_GUIDE.md` (`%APPDATA%` form, "hidden by the filter", project list from rows), `CHANGELOG.md`; `dotnet test VecTool.sln`, only the 5 known red.
+  - **Verification:** counts reported.
+  - **Done (2026-12-16):** UnitTests 519 pass / 3 skipped / 5 fail (the 5 known); `VecTool.Studio.Tests` 177 pass (+17 since T22); Docx 3; Pdf 3. `USER_GUIDE.md` + `CHANGELOG.md` updated.
+- [x] **T30 Re-check fixes (M4, M5).** Status text `"{shown} of {all} files shown ({n} added, hidden by the filter)"`; worker continuation queued under `ExecutionContext.SuppressFlow()`. Test Watch.Worker (red before the fix, green after).
+  - **Verification:** `VecTool.Studio.Tests` 178 green, 3 runs in a row.
+- [x] **T29 (manual, with the user) Re-check M1, M2, R-a, R-b, R-c** (steps appended to `manual-check.md`), then close T23 and clean up (restore `recentFiles.json` from the backup, delete the scratch folder and the backups, with approval).
+  - **Verification:** "All projects" visible as the first item; drop with a filter on is accepted (status says hidden when it is); the project list holds only projects with rows; the clear button empties the filter; a watched folder under `%APPDATA%` shows as `%APPDATA%\...` and is still watched (log "Registered").
+  - **Done (2026-12-16):** all items confirmed (see `manual-check.md`, final re-check); cleanup done.
