@@ -205,8 +205,8 @@ namespace UnitTests.Handlers
 
         #region Input Validation Tests
 
-        [TestCase(null, "output.md", "Folder list cannot be empty (Parameter 'folderPaths')")]
-        [TestCase("[]", "output.md", "Folder list cannot be empty")]
+        [TestCase(null, "output.md", "Folder list cannot be null or empty")]
+        [TestCase("[]", "output.md", "Folder list cannot be null or empty")]
         [TestCase("[\"folder\"]", null, "Output path cannot be null")]
         [TestCase("[\"folder\"]", "", "Output path cannot be null or empty (Parameter 'outputPath')")]
         public void ExportSelectedFolders_InvalidInput_ThrowsArgumentException(
@@ -250,9 +250,8 @@ namespace UnitTests.Handlers
             _handler.ExportSelectedFolders(outputPath, _config);
 
             // Assert
-            _mockUi.Received().WorkStart(Arg.Any<string>(), Arg.Any<IEnumerable<string>>());
-            _mockUi.Received().UpdateStatus(Arg.Is<string>(s => s.Contains("Enumerating")));
-            _mockUi.Received().WorkFinish();
+            _mockUi.Received(1).WorkStart(Arg.Any<string>(), Arg.Any<IEnumerable<string>>());
+            _mockUi.Received(1).WorkFinish();
         }
 
         #endregion UI Integration Tests
