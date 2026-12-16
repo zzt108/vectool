@@ -7,6 +7,10 @@
 - **Recent files entry has `fileSizeBytes: 0`** after an MD export (seen in the same check).
 - **`VecTool.Studio` NU1903: `Tmds.DBus.Protocol 0.21.2` (transitive via Avalonia) has a known high-severity advisory (GHSA-xrw6-gwf8-vvr9).** Bump Avalonia or pin a fixed version (found in S2 review, F5).
 
+## From Avalonia parity S3 (skipped 2026-12-16)
+
+- **Working Settings tab in Studio (per-profile excluded files/folders).** The WinForms Settings tab is dead UI: Save/Reset have no `Click` handler, the profile combo's `SelectedIndexChanged` is not wired, `SettingsTabLoadSelection` is never called. The model works (`PerVectorStoreSettings`: `From`, `Save`, 18 unit tests) and exports use the profile's `ExcludedFiles`/`ExcludedFolders`. Proposal: `SettingsViewModel` over `PerVectorStoreSettings` + `IProfileStore`, editing the currently selected profile (no second combo); inherit checkbox enables/disables the list; Save; Reset. Open: Reset meaning (discard edits vs back to global), inherit is inferred (list equals `App.config` global list), so a later `App.config` change makes an inherited profile look custom (a stored flag would change the JSON shape shared with WinForms). Studio has no `TabControl` yet.
+
 ## From Avalonia parity S1, Phase 6 (dry-solid.md)
 
 - WinForms `MainForm` still has its own `SanitizeFileName` and `GetCurrentBranchNameAsync` (5 call sites in `MainForm.MenuActions.cs`): switch to the shared class from T23 (D1).
