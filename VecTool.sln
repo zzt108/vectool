@@ -3,8 +3,6 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.1.11312.151
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Vectool.UI", "OaiUI\Vectool.UI.csproj", "{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}"
-EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "UnitTests", "UnitTests\UnitTests.csproj", "{E0724151-FEA3-4332-87A9-BC75974A5AD8}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Core", "Core\Core.csproj", "{4F752466-BF43-4D4B-800C-6E9221C9A4C4}"
@@ -24,7 +22,6 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 		.editorconfig = .editorconfig
 		.vtignore = .vtignore
 		Directory.Build.props = Directory.Build.props
-		OaiUI\bin\vectorStoreFolders.json = OaiUI\bin\vectorStoreFolders.json
 	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LogCtx", "LogCtx\LogCtx\LogCtx.csproj", "{816F716E-D1A4-20E6-068E-4A1C8F0CE378}"
@@ -63,18 +60,6 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Debug|x64.Build.0 = Debug|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Debug|x86.Build.0 = Debug|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Release|Any CPU.Build.0 = Release|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Release|x64.ActiveCfg = Release|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Release|x64.Build.0 = Release|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Release|x86.ActiveCfg = Release|Any CPU
-		{AB47A1CC-420B-431A-B6AB-A156D39DA7CA}.Release|x86.Build.0 = Release|Any CPU
 		{E0724151-FEA3-4332-87A9-BC75974A5AD8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E0724151-FEA3-4332-87A9-BC75974A5AD8}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E0724151-FEA3-4332-87A9-BC75974A5AD8}.Debug|x64.ActiveCfg = Debug|Any CPU

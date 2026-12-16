@@ -12,6 +12,11 @@
   - **Step 2, `VecTool.Mcp`** (stdio, official C# SDK `ModelContextProtocol`), calling the same core as the CLI: tools (`run_tests`, `git_summary`, `export_profile`, `handoff`); resources (`profile://<name>`, `selection://current` = files selected in the Studio UI, @-mentionable; needs Studio to persist its selection in `%APPDATA%\VecTool\`); prompts (prompt library exposed as `/mcp__vectool__<name>` slash commands).
   - Later ideas: prompt browser also shows AiPrompts skills and `CLAUDE.md` mirrors; a Claude Code `Stop` hook feeds files Claude edited into the Recent Files list.
 
+## From Remove OaiUI, Phase 4 (review.md, 2026-12-17)
+
+- **`UnitTests` still run as a WinForms test project (F4).** `UnitTests.csproj` targets `net10.0-windows7.0`, `AssemblyAttributes.cs` forces STA and a single worker, `.doc/TESTING.md` still mentions WinForms STA tests. The WinForms drag-drop tests that needed this are gone. Try `net10.0` + default apartment + parallel workers; keep the change only if the suite stays green.
+- **No test for the version scheme (F5).** The deleted `UnitTests/Versioning/*` tests loaded the removed `VecTool.UI` assembly. Add a shape test against `VecTool.Studio`'s FileVersion/InformationalVersion (`Directory.Build.props`: `{Major}.{PlanId}.{PlanPhase*1000+DayOfYear}.{HHmm}`).
+
 ## From Avalonia parity S4, Phase 4 (review.md)
 
 - **Recent files rows built on the UI thread (F3).** `RecentFilesViewModel.Rebuild` calls `FileExists` per row (up to 200) and `ProjectResolver`, which normalizes both paths on every comparison; an unreachable network path can freeze the UI. Build rows off the UI thread and post the result; normalize profile roots once per rebuild.

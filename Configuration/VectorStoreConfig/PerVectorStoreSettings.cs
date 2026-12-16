@@ -1,4 +1,4 @@
-﻿// File: OaiUI/Config/PerVectorStoreSettings.cs
+﻿// File: Configuration/VectorStoreConfig/PerVectorStoreSettings.cs
 
 using VecTool.Configuration;
 using VecTool.Configuration.Helpers;

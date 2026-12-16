@@ -6,7 +6,7 @@ VecTool allows developers to export their codebase into AI-ready formats. The ar
 
 ## High-Level Design
 
-The application is layered into Presentation (WinForms), Application (Handlers), Domain (Core), and Infrastructure capabilities.
+The application is layered into Presentation (Avalonia), Application (Handlers), Domain (Core), and Infrastructure capabilities.
 
 ![Architecture](https://www.plantuml.com/plantuml/png/RLB1RXen4BtxAonES4WEFVOG1K6Jh4G4WaGzL3cCpE1Qx8vNzcmBQlll7UyQC14tUzxRzzw-yMDa2DmrjOfxHoq4QBJnJUi9YJTyh54B-AL0Mp1xi3XW0Gq3sHgLodCzMWMCI0piFEa5736Cz1-bzOybkFTAZxyxslhVKJ_vqCJ9XuQetwk4huAtycrS0M7Tpq-JXAxHYEgJgx4W34Frhx2VjctjJE6knoz0snf3d0n173667HWXLqalmwCaMELBSdo5i9UazEtG-i0Pw6rVvmNjsV7i9v35M59aMd3UCFAw8y9GSj8qtwz-OUuRSEVqCnzmaYjCSJV7oDYy1VY58MQbV3i5obwd86auTJDFZ0T-Ha60_O1EgnaVXdfRl_2c1wx2LBGB43bqXhk0EOTexPpjGbzpBpHCCXOPYED7kYsy5OUU8aVho2PrUGVtzm_djlLNFSSQBJ0cfQQHSSoah2oKDS8sfbPynshO_2t2Yulimr6fyvRqtTtVYvcIHcu3ie_RoBNMmwLkCTqOeAZxTtdD6heLHdhem7r5ZCJ9lwJ9DMNlHCNAqUJVBzCKlF6oJPr3hSsmpubIEKxcVQgZikG3YduAA1g9arSXf7IAUjdYiCger2FIjclg_m00)
 
@@ -16,9 +16,8 @@ skinparam componentStyle uml2
 skinparam packageStyle rectangle
 
 package "Presentation Layer" {
-  [OaiUI (Windows Forms)] as UI
-  [ProgressPanel] as Progress
-  [RecentFilesPanel] as Recent
+  [VecTool.Studio (Avalonia)] as UI
+  [VecTool.Studio.ViewModels] as VM
 }
 
 package "Application Layer (Handlers)" {
@@ -43,7 +42,7 @@ package "Infrastructure" {
 
 UI ..> IHandler : Delegates Commands
 UI ..> Config : Reads Layout
-Recent ..> Config : Reads History
+UI ..> VM : Binds
 
 MDHandler --|> IHandler
 GitHandler --|> IHandler
@@ -62,13 +61,9 @@ Git --> Logging : Logs Operations
 
 ## detailed Components
 
-### 1. Presentation Layer (`OaiUI`)
+### 1. Presentation Layer (`VecTool.Studio`, Avalonia)
 
-- **MainForm**: The primary container. Handles menu events and initializes handlers.
-- **ProgressPanel**: encapsulated UI for showing operation progress with EMA (Exponential Moving Average) time estimation.
-- **RecentFilesPanel**: Manages the list of generated files, supporting drag-and-drop and filtering.
-
-### 1b. Presentation Layer (`VecTool.Studio`, Avalonia)
+The former WinForms UI (`OaiUI`) was removed on 2026-12-17; it remains in git history.
 
 - **VecTool.Studio** (`net10.0-windows`): views, Avalonia implementations of the seams (`AvaloniaDialogService`, `AvaloniaAppShell`, `HandlerFactory`, `ProfileStore`), DI composition root. The only project that references Avalonia.
 - **VecTool.Studio.ViewModels** (`net10.0`): `MainWindowViewModel`, `FolderProfileViewModel`, `ShellState`, `ShellUiSink` and the seam interfaces (`IDialogService`, `IHandlerFactory`, `IMarkdownExporter`, `IProfileStore`, `IAppShell`, `IOutputPathSuggester`). No UI reference.

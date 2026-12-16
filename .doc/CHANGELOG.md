@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **RecentFiles**: `FileRecentFilesStore.Write` writes a temp file and replaces `recentFiles.json` with it, so an exit during a save can no longer truncate the list (which then loaded as empty and was overwritten).
 - **VecTool.Studio**: an error while dragging files out of Recent Files is logged instead of ending the app.
 
+### Removed
+
+- **WinForms UI (`OaiUI`, `Vectool.UI.csproj`)** and its WinForms-only tests (2026-12-17). `VecTool.Studio` (Avalonia) is now the only UI; `publish.cmd` and the VS Code launch/tasks target it. The old UI remains in git history.
+
 ---
 
 ## [4.80.p2] - 2026-01-06
