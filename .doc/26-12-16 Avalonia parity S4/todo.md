@@ -94,3 +94,12 @@ Placement decision (spec §2 left it to Phase 2): `FileSystemFolderWatcher` and 
 - [x] **T29 (manual, with the user) Re-check M1, M2, R-a, R-b, R-c** (steps appended to `manual-check.md`), then close T23 and clean up (restore `recentFiles.json` from the backup, delete the scratch folder and the backups, with approval).
   - **Verification:** "All projects" visible as the first item; drop with a filter on is accepted (status says hidden when it is); the project list holds only projects with rows; the clear button empties the filter; a watched folder under `%APPDATA%` shows as `%APPDATA%\...` and is still watched (log "Registered").
   - **Done (2026-12-16):** all items confirmed (see `manual-check.md`, final re-check); cleanup done.
+
+## I. Follow-ups from the QA review (review.md, accepted 2026-12-16)
+
+- [x] **T31 Atomic write of `recentFiles.json` (F1).** `FileRecentFilesStore.Write` writes to `{path}.{processId}.tmp` in the same folder, then `File.Move(tmp, path, overwrite: true)`; on failure the temp file is deleted (best effort) and the old file stays. Tests in `FileRecentFilesStoreTests`: overwrite keeps only the new content and leaves no temp file; a failed write (temp path blocked by a directory) throws `IOException` and keeps the old content.
+  - **Verification:** `FileRecentFilesStoreTests`, `RecentFilesManager*Tests` green.
+  - **Done (2026-12-16):** 107 `RecentFiles` tests green; the failed-write test is red against the old direct write.
+- [x] **T32 Drag out cannot end the app (F4).** `RecentFilesView.OnGridPointerMoved`: `try/catch` around `DoDragDropAsync`, error logged (`ILogger<RecentFilesView>` from the app's service provider); `IsDragging` still reset in `finally`.
+  - **Verification:** `dotnet build VecTool.sln` green; full regression: only the 5 known red `UnitTests`.
+  - **Done (2026-12-16):** build green; UnitTests 521 pass / 3 skipped / 5 fail (the 5 known); `VecTool.Studio.Tests` 178; Docx 3; Pdf 3.

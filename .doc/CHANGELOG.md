@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **RecentFiles**: `RecentFilesManager.Save` serializes and writes under a lock, so concurrent saves cannot interleave.
+- **RecentFiles**: `FileRecentFilesStore.Write` writes a temp file and replaces `recentFiles.json` with it, so an exit during a save can no longer truncate the list (which then loaded as empty and was overwritten).
+- **VecTool.Studio**: an error while dragging files out of Recent Files is logged instead of ending the app.
 
 ---
 
