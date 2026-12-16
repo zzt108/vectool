@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using DocXHandlerTests;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
@@ -15,6 +16,16 @@ namespace UnitTests.Handlers
         private static VectorStoreConfig GetVectorStoreConfig(List<string> list)
         {
             return new VectorStoreConfig { FolderPaths = list };
+        }
+
+        private static XElement ShouldContainFile(XElement codebase, string fileName, string expectedContent)
+        {
+            var file = codebase.Elements("file")
+                .Where(f => f.Attribute("path")!.Value.EndsWith(fileName))
+                .ShouldHaveSingleItem();
+
+            file.Element("content")!.Value.ShouldContain(expectedContent);
+            return file;
         }
 
         [TearDown]
@@ -48,13 +59,11 @@ namespace UnitTests.Handlers
 
             File.Exists(outputMarkdownPath).ShouldBeTrue();
 
-            string markdownContent = File.ReadAllText(outputMarkdownPath);
-            markdownContent.ShouldContain($"# Folder: {MarkdownFolder1Name}");
-            markdownContent.ShouldContain($"## File: {Markdown1FileName}");
-            markdownContent.ShouldContain(ContentOfMarkdownFile1);
-            markdownContent.ShouldContain($"# Folder: {MarkdownFolder2Name}");
-            markdownContent.ShouldContain($"## File: {Markdown2FileName}");
-            markdownContent.ShouldContain(ContentOfMarkdownFile2);
+            var codebase = XDocument.Load(outputMarkdownPath).Root!;
+            codebase.Attribute("totalFiles")!.Value.ShouldBe("2");
+
+            ShouldContainFile(codebase, Markdown1FileName, ContentOfMarkdownFile1);
+            ShouldContainFile(codebase, Markdown2FileName, ContentOfMarkdownFile2);
         }
 
         [Test]
@@ -76,13 +85,12 @@ namespace UnitTests.Handlers
             mdHandler.ExportSelectedFolders(outputMarkdownPath, new VectorStoreConfig() { FolderPaths = new List<string> { mainFolder } });
 
             File.Exists(outputMarkdownPath).ShouldBeTrue();
-            string markdownContent = File.ReadAllText(outputMarkdownPath);
-            markdownContent.ShouldContain($"# Folder: {MarkdownMainFolderName}");
-            markdownContent.ShouldContain($"## File: {MainFileName}");
-            markdownContent.ShouldContain(ContentOfMainFile);
-            markdownContent.ShouldContain($"# Folder: {MarkdownSubFolderName}");
-            markdownContent.ShouldContain($"## File: {SubFileName}");
-            markdownContent.ShouldContain(ContentOfSubFile);
+            var codebase = XDocument.Load(outputMarkdownPath).Root!;
+            codebase.Attribute("totalFiles")!.Value.ShouldBe("2");
+
+            ShouldContainFile(codebase, MainFileName, ContentOfMainFile);
+            var sub = ShouldContainFile(codebase, SubFileName, ContentOfSubFile);
+            sub.Attribute("path")!.Value.ShouldContain(MarkdownSubFolderName);
         }
 
         [SetUp]
