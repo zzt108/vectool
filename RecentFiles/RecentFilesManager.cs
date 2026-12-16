@@ -31,17 +31,10 @@ namespace VecTool.RecentFiles
         }
 
         public void RegisterGeneratedFile(string filePath, RecentFileType fileType, IReadOnlyList<string>? sourceFolders, long fileSizeBytes = 0, DateTime? generatedAtUtc = null)
-        {
-            var newItem = new RecentFileInfo(filePath, generatedAtUtc?.ToLocalTime() ?? DateTime.Now, fileType, sourceFolders?.ToList(), fileSizeBytes);
-
-            lock (_gate)
+            => RegisterGeneratedFiles(new[]
             {
-                _items.RemoveAll(i => i.FilePath.Equals(filePath, StringComparison.OrdinalIgnoreCase));
-                _items.Add(newItem);
-                EnforcePolicies_NoLock();
-            }
-            Save();
-        }
+                new RecentFileRegistration(filePath, fileType, sourceFolders!, fileSizeBytes, generatedAtUtc ?? DateTime.UtcNow),
+            });
 
         public void RegisterGeneratedFiles(IEnumerable<RecentFileRegistration> files)
         {

@@ -26,6 +26,7 @@ public class RecentFilesViewModelTests
     private List<List<RecentFileRegistration>> _batches = null!;
     private IRecentFilesManager _manager = null!;
     private FakeWatchedFileSystem _files = null!;
+    private readonly TimeProvider _time = new FixedTime();
     private FakeUiDispatcher _dispatcher = null!;
     private FakeFolderWatcher _watcher = null!;
     private IFileShellService _shell = null!;
@@ -63,6 +64,11 @@ public class RecentFilesViewModelTests
         _state = new ShellState();
     }
 
+    private sealed class FixedTime : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => Now.ToUniversalTime();
+    }
+
     [TearDown]
     public void TearDown() => _watched?.Dispose();
 
@@ -76,7 +82,7 @@ public class RecentFilesViewModelTests
         _folders = new FolderProfileViewModel(store, last, _dialogs, NullLogger<FolderProfileViewModel>.Instance);
         _watched = new WatchedFolderService(_watcher, _files, _manager, new RecentFilesConfig(200, 30, "unused"),
             new WatchedFileFilter(null), TimeProvider.System, _folders, NullLogger<WatchedFolderService>.Instance);
-        return new RecentFilesViewModel(_manager, _folders, _files, _shell, _dialogs, _dispatcher, _state, _watched,
+        return new RecentFilesViewModel(_manager, _folders, _files, _shell, _dialogs, _dispatcher, _state, _watched, _time,
             NullLogger<RecentFilesViewModel>.Instance);
     }
 
@@ -425,6 +431,17 @@ public class RecentFilesViewModelTests
         batch[1].FileType.ShouldBe(RecentFileType.Codebase_Pdf);
         batch[1].FileSizeBytes.ShouldBe(6);
         _reads.ShouldBe(1);
+    }
+
+    [Test]
+    public void Drop_File_RegisteredWithCurrentTime()
+    {
+        _files.AddFile(@"C:\d\a.md", Now.AddDays(-3));
+        var vm = Create();
+
+        vm.AddDroppedFiles(new[] { @"C:\d\a.md" });
+
+        _batches.ShouldHaveSingleItem().ShouldHaveSingleItem().GeneratedAtUtc.ShouldBe(Now.UtcDateTime);
     }
 
     [Test]

@@ -47,7 +47,7 @@ public class MainWindowViewModelTests
         var watched = new WatchedFolderService(new FakeFolderWatcher(), files, manager, new RecentFilesConfig(200, 30, "unused"),
             new WatchedFileFilter(null), TimeProvider.System, folders, NullLogger<WatchedFolderService>.Instance);
         var recent = new RecentFilesViewModel(manager, folders, files, Substitute.For<IFileShellService>(), _dialogs,
-            new FakeUiDispatcher(), _state, watched, NullLogger<RecentFilesViewModel>.Instance);
+            new FakeUiDispatcher(), _state, watched, TimeProvider.System, NullLogger<RecentFilesViewModel>.Instance);
         return new MainWindowViewModel(folders, _state, actions, recent, _dialogs, _shell, NullLogger<MainWindowViewModel>.Instance);
     }
 

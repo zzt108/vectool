@@ -11,8 +11,6 @@ namespace VecTool.Studio.ViewModels.RecentFiles;
 /// </summary>
 public sealed class WatchedFolderService : IDisposable
 {
-    private static readonly string[] AlwaysExcluded = { ".git", "node_modules" };
-
     private readonly IFolderWatcher _watcher;
     private readonly IWatchedFileSystem _files;
     private readonly IRecentFilesManager _recentFiles;
@@ -116,7 +114,7 @@ public sealed class WatchedFolderService : IDisposable
             .ToList();
         var excluded = configs
             .SelectMany(c => c.ExcludedFolders ?? new List<string>())
-            .Concat(AlwaysExcluded)
+            .Concat(ExcludedFolderRule.AlwaysExcluded)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
@@ -291,7 +289,7 @@ public sealed class WatchedFolderService : IDisposable
             try
             {
                 var state = FindRoot(path);
-                if (state is null || !_filter.Matches(path) || IsExcluded(path, state.Folder) || !_files.FileExists(path))
+                if (state is null || !_filter.Matches(path) || ExcludedFolderRule.IsUnderExcludedFolder(state.Folder, path, _current.ExcludedFolderNames) || !_files.FileExists(path))
                 {
                     continue;
                 }
@@ -324,22 +322,10 @@ public sealed class WatchedFolderService : IDisposable
         }
 
         var existing = listed.GetValueOrDefault(path);
-        var type = existing?.FileType
-            ?? RecentFileType.Unknown.MapExtensionToType(Path.GetExtension(path), Path.GetFileName(path));
         var sources = (existing?.SourceFolders ?? new List<string>())
             .Append(root)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
-
-        long length;
-        try
-        {
-            length = _files.GetLength(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            length = 0;
-        }
 
         if (time is null)
         {
@@ -353,7 +339,7 @@ public sealed class WatchedFolderService : IDisposable
             }
         }
 
-        return new RecentFileRegistration(path, type, sources, length, time.Value.UtcDateTime);
+        return RecentFileRegistrations.Create(_files, path, sources, time.Value, existing?.FileType);
     }
 
     private void Register(IReadOnlyList<(RecentFileRegistration Registration, FolderState State)> batch)
@@ -400,13 +386,6 @@ public sealed class WatchedFolderService : IDisposable
         _current.Folders
             .Where(s => !s.Cancellation.IsCancellationRequested && PathUtil.IsUnderOrEqual(path, s.Folder))
             .MaxBy(s => s.Folder.Length);
-
-    // Only the folders below the watched root count, as in the scan.
-    private bool IsExcluded(string path, string root) =>
-        Path.GetRelativePath(root, path)
-            .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            .SkipLast(1)
-            .Any(segment => _current.ExcludedFolderNames.Contains(segment, StringComparer.OrdinalIgnoreCase));
 
     private sealed class FolderState
     {

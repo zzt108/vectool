@@ -20,6 +20,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly IUiDispatcher _dispatcher;
     private readonly ShellState _state;
+    private readonly TimeProvider _time;
     private readonly ILogger<RecentFilesViewModel> _logger;
 
     private List<RecentFileItemViewModel> _rows = new();
@@ -41,6 +42,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         IUiDispatcher dispatcher,
         ShellState state,
         WatchedFolderService watchedFolders,
+        TimeProvider time,
         ILogger<RecentFilesViewModel> logger)
     {
         _manager = manager;
@@ -50,6 +52,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         _dialogs = dialogs;
         _dispatcher = dispatcher;
         _state = state;
+        _time = time;
         _logger = logger;
 
         _state.PropertyChanged += OnShellStateChanged;
@@ -126,18 +129,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
                     continue;
                 }
 
-                long length;
-                try
-                {
-                    length = _files.GetLength(path);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    length = 0;
-                }
-
-                var type = RecentFileType.Unknown.MapExtensionToType(Path.GetExtension(path), Path.GetFileName(path));
-                batch.Add(new RecentFileRegistration(path, type, sources, length, DateTime.UtcNow));
+                batch.Add(RecentFileRegistrations.Create(_files, path, sources, _time.GetUtcNow()));
             }
             catch (Exception ex)
             {
@@ -177,91 +169,52 @@ public sealed partial class RecentFilesViewModel : ObservableObject
     private bool CanOpenFile() => SelectedItem is { Exists: true };
 
     [RelayCommand(CanExecute = nameof(CanOpenFile))]
-    private async Task OpenFileAsync()
+    private Task OpenFileAsync() => RunOnSelectedAsync("OpenFile", "Failed to open file", async path =>
     {
-        using Props p = _logger.SetContext().Add("CommandName", "OpenFile");
-
-        var path = SelectedItem?.FilePath;
-        if (path is null)
+        if (!_files.FileExists(path))
         {
+            await _dialogs.ShowMessageAsync("File Not Found", $"File not found:\n{path}", MessageType.Warning);
             return;
         }
 
-        try
-        {
-            if (!_files.FileExists(path))
-            {
-                await _dialogs.ShowMessageAsync("File Not Found", $"File not found:\n{path}", MessageType.Warning);
-                return;
-            }
-
-            _shell.OpenFile(path);
-            _logger.LogInformation("Opened '{Path}'", path);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Opening '{Path}' failed", path);
-            await _dialogs.ShowMessageAsync("Error", $"Failed to open file:\n{ex.Message}", MessageType.Error);
-        }
-    }
+        _shell.OpenFile(path);
+        _logger.LogInformation("Opened '{Path}'", path);
+    });
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private async Task ShowInExplorerAsync()
+    private Task ShowInExplorerAsync() => RunOnSelectedAsync("ShowInExplorer", "Failed to show in Explorer", async path =>
     {
-        using Props p = _logger.SetContext().Add("CommandName", "ShowInExplorer");
-
-        var path = SelectedItem?.FilePath;
-        if (path is null)
+        var directory = Path.GetDirectoryName(path);
+        if (directory is null || !_files.DirectoryExists(directory))
         {
+            await _dialogs.ShowMessageAsync("Directory Not Found", $"Directory not found:\n{directory}", MessageType.Warning);
             return;
         }
 
-        try
-        {
-            var directory = Path.GetDirectoryName(path);
-            if (directory is null || !_files.DirectoryExists(directory))
-            {
-                await _dialogs.ShowMessageAsync("Directory Not Found", $"Directory not found:\n{directory}", MessageType.Warning);
-                return;
-            }
-
-            _shell.ShowInExplorer(path);
-            _logger.LogInformation("Showed '{Path}' in Explorer", path);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Showing '{Path}' in Explorer failed", path);
-            await _dialogs.ShowMessageAsync("Error", $"Failed to show in Explorer:\n{ex.Message}", MessageType.Error);
-        }
-    }
+        _shell.ShowInExplorer(path);
+        _logger.LogInformation("Showed '{Path}' in Explorer", path);
+    });
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private async Task CopyPathAsync()
+    private Task CopyPathAsync() => RunOnSelectedAsync("CopyPath", "Failed to copy path", async path =>
     {
-        using Props p = _logger.SetContext().Add("CommandName", "CopyPath");
-
-        var path = SelectedItem?.FilePath;
-        if (path is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await _shell.CopyTextAsync(path);
-            _logger.LogInformation("Copied path '{Path}'", path);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Copying path '{Path}' failed", path);
-            await _dialogs.ShowMessageAsync("Error", $"Failed to copy path:\n{ex.Message}", MessageType.Error);
-        }
-    }
+        await _shell.CopyTextAsync(path);
+        _logger.LogInformation("Copied path '{Path}'", path);
+    });
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private async Task RemoveAsync()
+    private Task RemoveAsync() => RunOnSelectedAsync("RemoveRecentFile", "Failed to remove file from list", path =>
     {
-        using Props p = _logger.SetContext().Add("CommandName", "RemoveRecentFile");
+        _manager.RemoveFile(path);
+        _logger.LogInformation("Removed '{Path}' from the list", path);
+        RequestRefresh();
+        return Task.CompletedTask;
+    });
+
+    /// <summary>Runs a command on the selected file; a failure is logged and shown as "<paramref name="failure"/>:".</summary>
+    private async Task RunOnSelectedAsync(string commandName, string failure, Func<string, Task> action)
+    {
+        using Props p = _logger.SetContext().Add("CommandName", commandName);
 
         var path = SelectedItem?.FilePath;
         if (path is null)
@@ -271,14 +224,12 @@ public sealed partial class RecentFilesViewModel : ObservableObject
 
         try
         {
-            _manager.RemoveFile(path);
-            _logger.LogInformation("Removed '{Path}' from the list", path);
-            RequestRefresh();
+            await action(path);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Removing '{Path}' from the list failed", path);
-            await _dialogs.ShowMessageAsync("Error", $"Failed to remove file from list:\n{ex.Message}", MessageType.Error);
+            _logger.LogError(ex, "{Failure}: '{Path}'", failure, path);
+            await _dialogs.ShowMessageAsync("Error", $"{failure}:\n{ex.Message}", MessageType.Error);
         }
     }
 

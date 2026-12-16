@@ -103,3 +103,19 @@ Placement decision (spec §2 left it to Phase 2): `FileSystemFolderWatcher` and 
 - [x] **T32 Drag out cannot end the app (F4).** `RecentFilesView.OnGridPointerMoved`: `try/catch` around `DoDragDropAsync`, error logged (`ILogger<RecentFilesView>` from the app's service provider); `IsDragging` still reset in `finally`.
   - **Verification:** `dotnet build VecTool.sln` green; full regression: only the 5 known red `UnitTests`.
   - **Done (2026-12-16):** build green; UnitTests 521 pass / 3 skipped / 5 fail (the 5 known); `VecTool.Studio.Tests` 178; Docx 3; Pdf 3.
+
+## J. Follow-ups from the DRY/SOLID analysis (dry-solid.md, accepted 2026-12-16: D1, D2, D3, D5)
+
+- [x] **T33 Registration factory (D1).** New static `RecentFileRegistrations.Create(IWatchedFileSystem files, string path, IReadOnlyList<string> sources, DateTimeOffset generatedAt, RecentFileType? type = null)` in `VecTool.Studio.ViewModels/RecentFiles/`: type from `MapExtensionToType(extension, name)` when `type` is null, length via `GetLength` with `IOException`/`UnauthorizedAccessException` → 0, `GeneratedAtUtc = generatedAt.UtcDateTime`. Tests `RecentFileRegistrationsTests`: type mapped from the name; given type kept; length read; unreadable length → 0; time stored as UTC.
+  - **Verification:** new tests green.
+- [x] **T34 Use the factory (D1, review F7).** `WatchedFolderService.TryCreateRegistration` keeps its root lookup, "existing entry keeps type and sources" and timestamp fallback, and calls `Create`. `RecentFilesViewModel` gets `TimeProvider` (constructor; `MainWindowViewModelTests`, `RecentFilesViewModelTests`, DI unchanged as `TimeProvider` is registered) and `AddDroppedFiles` calls `Create(..., _time.GetUtcNow())`. New test: a dropped file gets the fake `TimeProvider` time.
+  - **Verification:** `VecTool.Studio.Tests` green.
+- [x] **T35 Command helper (D2).** `RecentFilesViewModel.RunOnSelectedAsync(string commandName, string failure, Func<string, Task> action)`: LogCtx scope, `SelectedItem?.FilePath` null check, `try`/`catch` → `LogError` + error dialog `"{failure}:\n{ex.Message}"`. `OpenFile`, `ShowInExplorer`, `CopyPath`, `Remove` use it; the file / folder missing checks stay in their lambdas; dialog texts unchanged.
+  - **Verification:** existing `RecentFilesViewModelTests` (List.Commands) green without changes.
+- [x] **T36 Single register delegates to batch (D3).** `RecentFilesManager.RegisterGeneratedFile` builds one `RecentFileRegistration` (`generatedAtUtc ?? DateTime.UtcNow`) and calls `RegisterGeneratedFiles`.
+  - **Verification:** `UnitTests` `RecentFiles*` tests green.
+- [x] **T37 One folder exclusion rule (D5).** New static `ExcludedFolderRule` in `VecTool.Studio.ViewModels/RecentFiles/`: `AlwaysExcluded` (`.git`, `node_modules`, moved from `WatchedFolderService`), `IsExcludedName(string folderName, IEnumerable<string> names)` (case ignored), `IsUnderExcludedFolder(string root, string path, IEnumerable<string> names)` (folder segments below the root only). `WatchedFileSystem.EnumerateFiles` uses `IsExcludedName`, `WatchedFolderService` uses `AlwaysExcluded` and `IsUnderExcludedFolder`. Tests `ExcludedFolderRuleTests`: name match case ignored; file directly in the root never excluded; excluded segment above the root ignored; excluded file name (not folder) not excluded.
+  - **Verification:** new tests and `WatchedFolderServiceTests` green.
+- [x] **T38 Full regression + docs.** `dotnet test VecTool.sln`, only the 5 known red `UnitTests`; `dry-solid.md` §5 outcome; `CHANGELOG.md` line. No manual check: behaviour unchanged, covered by tests.
+  - **Verification:** counts reported.
+  - **Done (2026-12-16):** UnitTests 521 pass / 3 skipped / 5 fail (the 5 known); `VecTool.Studio.Tests` 190; Docx 3; Pdf 3. `CHANGELOG.md` does not exist in the repo, so no line was added.

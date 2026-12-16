@@ -12,7 +12,6 @@ public sealed class WatchedFileSystem : IWatchedFileSystem
 
     public IEnumerable<string> EnumerateFiles(string folder, IReadOnlyCollection<string> excludedFolderNames)
     {
-        var excluded = new HashSet<string>(excludedFolderNames, StringComparer.OrdinalIgnoreCase);
         var pending = new Stack<DirectoryInfo>();
         pending.Push(new DirectoryInfo(folder));
         var isRoot = true;
@@ -38,7 +37,7 @@ public sealed class WatchedFileSystem : IWatchedFileSystem
                     yield return entry.FullName;
                 }
                 // Junctions and symlinks are not entered: they can loop.
-                else if (!excluded.Contains(sub.Name) && !sub.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                else if (!ExcludedFolderRule.IsExcludedName(sub.Name, excludedFolderNames) && !sub.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 {
                     pending.Push(sub);
                 }
