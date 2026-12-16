@@ -4,6 +4,10 @@ using NUnit.Framework;
 using Shouldly;
 using VecTool.Configuration;
 using VecTool.Configuration.Services;
+using VecTool.Core.Configuration;
+using VecTool.RecentFiles;
+using VecTool.Studio.Tests.Fakes;
+using VecTool.Studio.ViewModels.RecentFiles;
 using VecTool.Studio.ViewModels;
 using VecTool.Studio.ViewModels.Seams;
 
@@ -37,7 +41,14 @@ public class MainWindowViewModelTests
         var folders = new FolderProfileViewModel(_store, Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
         var runner = new ActionRunner(folders, _state, _dialogs, NullLogger<ActionRunner>.Instance);
         var actions = new ActionsViewModel(runner, folders, _state, _dialogs, Substitute.For<IHandlerFactory>(), Substitute.For<IOutputPathSuggester>(), Substitute.For<ISolutionFinder>());
-        return new MainWindowViewModel(folders, _state, actions, _dialogs, _shell, NullLogger<MainWindowViewModel>.Instance);
+        var manager = Substitute.For<IRecentFilesManager>();
+        manager.GetRecentFiles().Returns(new List<RecentFileInfo>());
+        var files = new FakeWatchedFileSystem();
+        var watched = new WatchedFolderService(new FakeFolderWatcher(), files, manager, new RecentFilesConfig(200, 30, "unused"),
+            new WatchedFileFilter(null), TimeProvider.System, folders, NullLogger<WatchedFolderService>.Instance);
+        var recent = new RecentFilesViewModel(manager, folders, files, Substitute.For<IFileShellService>(), _dialogs,
+            new FakeUiDispatcher(), _state, watched, NullLogger<RecentFilesViewModel>.Instance);
+        return new MainWindowViewModel(folders, _state, actions, recent, _dialogs, _shell, NullLogger<MainWindowViewModel>.Instance);
     }
 
     [Test]

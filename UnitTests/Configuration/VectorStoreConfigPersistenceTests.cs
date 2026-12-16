@@ -44,6 +44,44 @@ namespace UnitTests.Configuration
             Should.Throw<UnauthorizedAccessException>(() => VectorStoreConfig.SaveAllOrThrow(new(), path));
         }
 
+        // ---- Profile.WatchedFolders
+
+        [Test]
+        public void WatchedFolders_RoundTrip_KeepsTheList()
+        {
+            var path = Path.Combine(_tempBase, "stores.json");
+            var configs = new Dictionary<string, VectorStoreConfig>
+            {
+                ["A"] = new VectorStoreConfig { WatchedFolders = new List<string> { @"C:\w1", @"C:\w2" } },
+            };
+
+            VectorStoreConfig.SaveAllOrThrow(configs, path);
+
+            VectorStoreConfig.LoadAll(path)["A"].WatchedFolders.ShouldBe(new[] { @"C:\w1", @"C:\w2" });
+        }
+
+        [TestCase("""{ "A": { "FolderPaths": [] } }""")]
+        [TestCase("""{ "A": { "WatchedFolders": null } }""")]
+        public void WatchedFolders_MissingOrNullInJson_EmptyList(string json)
+        {
+            Directory.CreateDirectory(_tempBase);
+            var path = Path.Combine(_tempBase, "stores.json");
+            File.WriteAllText(path, json);
+
+            VectorStoreConfig.LoadAll(path)["A"].WatchedFolders.ShouldBeEmpty();
+        }
+
+        [Test]
+        public void WatchedFolders_Clone_CopiesIntoAnotherList()
+        {
+            var config = new VectorStoreConfig { WatchedFolders = new List<string> { @"C:\w" } };
+
+            var clone = config.Clone();
+
+            clone.WatchedFolders.ShouldBe(new[] { @"C:\w" });
+            clone.WatchedFolders.ShouldNotBeSameAs(config.WatchedFolders);
+        }
+
         [Test]
         public void ResolveConfigPath_Precedence_ExplicitThenConfiguredThenDefault()
         {

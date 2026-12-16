@@ -303,4 +303,177 @@ public class FolderProfileViewModelTests
         vm.CurrentConfig.FolderPaths!.ShouldNotContain(@"C:\r");
         await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("disk")), MessageType.Error);
     }
+
+    // ---- Profile.ProfilesChanged
+
+    [Test]
+    public async Task ProfilesChanged_CreateRemoveAndAddFolder_Raised()
+    {
+        _dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\r");
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+
+        vm.NewProfileName = "New";
+        await vm.CreateProfileCommand.ExecuteAsync(null);
+        await vm.AddFolderCommand.ExecuteAsync(null);
+        await vm.RemoveProfileCommand.ExecuteAsync(null);
+
+        raised.ShouldBe(3);
+        vm.AllProfiles.Keys.ShouldBe(new[] { "A", "B" }, ignoreOrder: true);
+    }
+
+    [Test]
+    public async Task ProfilesChanged_SaveThrows_NotRaised()
+    {
+        _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Do(_ => throw new IOException("disk"));
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\r");
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+
+        await vm.AddFolderCommand.ExecuteAsync(null);
+
+        raised.ShouldBe(0);
+    }
+
+    // ---- Profile.AddWatchedFolder
+
+    [Test]
+    public async Task AddWatchedFolder_Picked_NormalizedSavedAndRaised()
+    {
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\w\");
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+
+        await vm.AddWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"C:\w" });
+        _profiles["A"].WatchedFolders.ShouldBe(new[] { @"C:\w" });
+        _store.Received(1).SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+        raised.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task AddWatchedFolder_Cancelled_NothingSaved()
+    {
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns((string?)null);
+        var vm = Create();
+
+        await vm.AddWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBeEmpty();
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [TestCase(@"c:\W")]
+    [TestCase(@"C:\w\")]
+    public async Task AddWatchedFolder_Duplicate_NothingSaved(string picked)
+    {
+        _profiles["A"].WatchedFolders.Add(@"C:\w");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(picked);
+        var vm = Create();
+
+        await vm.AddWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"C:\w" });
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task AddWatchedFolder_NoProfile_Warns()
+    {
+        _profiles.Clear();
+        var vm = Create();
+
+        await vm.AddWatchedFolderCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), "Please select or create a vector store first.", MessageType.Warning);
+        await _dialogs.DidNotReceive().PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>());
+    }
+
+    [Test]
+    public async Task AddWatchedFolder_SaveThrows_RolledBackAndError()
+    {
+        _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Do(_ => throw new IOException("disk"));
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\w");
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+
+        await vm.AddWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBeEmpty();
+        _profiles["A"].WatchedFolders.ShouldBeEmpty();
+        raised.ShouldBe(0);
+        await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("disk")), MessageType.Error);
+    }
+
+    // ---- Profile.RemoveWatchedFolder
+
+    [Test]
+    public async Task RemoveWatchedFolder_Selected_RemovedSavedAndRaised()
+    {
+        _profiles["A"].WatchedFolders.AddRange(new[] { @"C:\w1", @"C:\w2" });
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+        vm.SelectedWatchedFolder = @"C:\w1";
+
+        await vm.RemoveWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"C:\w2" });
+        _profiles["A"].WatchedFolders.ShouldBe(new[] { @"C:\w2" });
+        raised.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task RemoveWatchedFolder_SaveThrows_RestoredAndError()
+    {
+        _profiles["A"].WatchedFolders.AddRange(new[] { @"C:\w1", @"C:\w2" });
+        _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Do(_ => throw new IOException("disk"));
+        var vm = Create();
+        vm.SelectedWatchedFolder = @"C:\w1";
+
+        await vm.RemoveWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"C:\w1", @"C:\w2" });
+        _profiles["A"].WatchedFolders.ShouldBe(new[] { @"C:\w1", @"C:\w2" });
+        await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("disk")), MessageType.Error);
+    }
+
+    [Test]
+    public void RemoveWatchedFolder_NoSelection_Disabled()
+    {
+        Create().RemoveWatchedFolderCommand.CanExecute(null).ShouldBeFalse();
+    }
+
+    // ---- Profile.SwitchProfile
+
+    [Test]
+    public void SwitchProfile_ShowsItsWatchedFoldersAndClearsSelection()
+    {
+        _profiles["A"].WatchedFolders.Add(@"C:\wa");
+        _profiles["B"].WatchedFolders.Add(@"C:\wb");
+        var vm = Create();
+        vm.SelectedWatchedFolder = @"C:\wa";
+
+        vm.SelectedProfile = "B";
+
+        vm.WatchedFolders.ShouldBe(new[] { @"C:\wb" });
+        vm.SelectedWatchedFolder.ShouldBeNull();
+    }
+
+    [Test]
+    public void SwitchProfile_NoProfile_EmptyList()
+    {
+        _profiles["A"].WatchedFolders.Add(@"C:\wa");
+        var vm = Create();
+
+        vm.SelectedProfile = null;
+
+        vm.WatchedFolders.ShouldBeEmpty();
+    }
 }

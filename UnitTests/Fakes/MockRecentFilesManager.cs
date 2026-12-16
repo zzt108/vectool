@@ -16,6 +16,14 @@ namespace UnitTests
             RegisteredFiles.Add((filePath, fileType, sourceFolders, fileSizeBytes));
         }
 
+        public void RegisterGeneratedFiles(IEnumerable<RecentFileRegistration> files)
+        {
+            foreach (var f in files)
+            {
+                RegisteredFiles.Add((f.FilePath, f.FileType, f.SourceFolders, f.FileSizeBytes));
+            }
+        }
+
         public int CleanupExpiredFiles(DateTime? nowUtc = null)
         {
             throw new NotImplementedException();

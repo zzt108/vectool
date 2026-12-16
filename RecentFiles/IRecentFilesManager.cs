@@ -29,6 +29,11 @@ public interface IRecentFilesManager
         DateTime? generatedAtUtc = null);
 
     /// <summary>
+    /// Registers several files at once: replaces or adds them, enforces policies once and saves once.
+    /// </summary>
+    void RegisterGeneratedFiles(IEnumerable<RecentFileRegistration> files);
+
+    /// <summary>
     /// Removes expired files based on retention policy and enforces max count.
     /// </summary>
     /// <param name="nowUtc">Current time for comparison (defaults to now if null)</param>

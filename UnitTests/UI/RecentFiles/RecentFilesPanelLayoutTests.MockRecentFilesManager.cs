@@ -14,6 +14,11 @@ namespace UnitTests.UI.RecentFiles
                 // not needed in layout tests
             }
 
+            public void RegisterGeneratedFiles(System.Collections.Generic.IEnumerable<RecentFileRegistration> files)
+            {
+                // not needed in layout tests
+            }
+
             public int CleanupExpiredFiles(DateTime? nowUtc = null) => 0;
 
             public void Save() { /* not used */ }

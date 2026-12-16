@@ -28,6 +28,9 @@ namespace UnitTests.Fakes
             // no-op
         }
 
+        public void RegisterGeneratedFiles(IEnumerable<RecentFileRegistration> files)
+        { }
+
         public void Remove(string filePath)
         { }
 
