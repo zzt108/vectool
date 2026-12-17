@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 27 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 28 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## ExclusionSettings
 
@@ -66,3 +66,9 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | RunTests.SolutionDiscovery | Run Tests looks for *.sln and *.slnx files in each selected folder, its repository root and every folder above them; it does not look into subfolders. | ✅ | 2 | 6 |  | RunTests.feature |
 | RunTests.PickerWhenNotUnique | With exactly one solution found, Run Tests uses it. With none or several, it asks for the file; cancelling runs nothing. | ✅ | 4 | 4 |  | RunTests.feature |
 | RunTests.RememberedSolution | A solution picked in the dialog is stored in the profile and used without asking while the file exists. | ✅ | 5 | 5 |  | RunTests.feature |
+
+## Startup
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Startup.SingleInstance | Only one Studio instance runs per user: a second start brings the running one to the front and does not start; if the lock itself fails, the app starts anyway. | ✅ | 3 | 3 |  | Startup.feature |

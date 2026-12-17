@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **VecTool.Studio**: single-instance guard: only one Studio runs per Windows user; a second start brings the running window to the front and exits, so two instances can no longer overwrite each other's profiles.
 - **VecTool.Studio (Avalonia, preview)**: the remaining actions of the Actions menu: Get Git Changes (Ctrl+G), File Size Summary (Ctrl+F), Run Tests (Ctrl+T), Export to Repomix (Ctrl+R), Repomix Export (Lean), LLM Handoff Pack, LLM Project Overview. Same output naming and behaviour as WinForms.
 - **VecTool.Studio**: Recent Files tab (first tab): sortable, multi-select list with type colours, Project column (resolved from the profiles), file name and project filters, context menu (open, show in Explorer, copy path, remove), drag out to Explorer or a browser, drop in (status line notes files hidden by the filter), clear button in the filter box. The project drop-down lists only projects with rows. Refreshes after every action; each command writes an Info log line.
 - **VecTool.Studio**: watched folders per profile (`VectorStoreConfig.WatchedFolders`): new or changed files matching `watchedFilePatterns` (default `*.md;*.xml`) are added to Recent Files while Studio runs, and by a scan at start-up. Folders under the user profile are stored as `%APPDATA%\...`, `%LOCALAPPDATA%\...` or `%USERPROFILE%\...`.

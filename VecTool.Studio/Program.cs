@@ -1,5 +1,7 @@
 ﻿using Avalonia;
 using System;
+using VecTool.Studio.Services;
+using VecTool.Studio.ViewModels.Startup;
 
 namespace VecTool.Studio;
 
@@ -11,6 +13,12 @@ internal class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        var gate = new InstanceGate(new NamedMutexInstanceLock(), new Win32RunningInstanceActivator());
+        if (!gate.ShouldRun())
+        {
+            return;
+        }
+
         try
         {
             BuildAvaloniaApp()

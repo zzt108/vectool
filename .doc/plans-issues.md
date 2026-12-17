@@ -32,7 +32,6 @@
 - **Per-project Repomix options:** compress, remove comments and the like are still global per action.
 - **Path patterns in the include list:** only file-name patterns work (`*.cs`); `src/**/*.cs` is skipped for Repomix and never matches in the Markdown export.
 - **Include patterns in presets:** the include list is per profile only.
-- **Two Studio instances overwrite each other's profiles (found in the S3b manual check, 2026-12-17):** every save writes the whole `vectorStoreFolders.json` from the instance's memory, so an older instance silently undoes the other one's changes (a new profile's folders and include list were lost). Options: single-instance guard, or reload and merge before saving, or a file-changed check.
 - **Studio UX polish (found in the S3b manual check, 2026-12-17):**
   - Keyboard shortcuts (Ctrl+M/G/F/T/R) do not fire: `MainWindow.axaml:25-30` sets `HotKey` on `MenuItem`s inside a closed sub-menu (likely not registered until the menu opens). Fix idea: `Window.KeyBindings` bound to the same commands.
   - Long paths are cut off (Settings "Test solution" row, selected folders): add `ToolTip.Tip` with the full path.
