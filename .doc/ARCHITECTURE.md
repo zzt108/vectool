@@ -67,8 +67,9 @@ The former WinForms UI (`OaiUI`) was removed on 2026-12-17; it remains in git hi
 
 - **VecTool.Studio** (`net10.0-windows`): views, Avalonia implementations of the seams (`AvaloniaDialogService`, `AvaloniaAppShell`, `HandlerFactory`, `ProfileStore`), DI composition root. The only project that references Avalonia.
 - **VecTool.Studio.ViewModels** (`net10.0`): `MainWindowViewModel`, `FolderProfileViewModel`, `ShellState`, `ShellUiSink` and the seam interfaces (`IDialogService`, `IHandlerFactory`, `IMarkdownExporter`, `IProfileStore`, `IAppShell`, `IOutputPathSuggester`). No UI reference.
+- **Layered exclusions (S3a)**: `Configuration` resolves the effective lists (`IEffectiveExclusions`: global `App.config` + presets from `IPresetStore`/`FilePresetStore` + profile extras, each entry with its source) and migrates old profile files (`ProfileMigration`, `ProfileFile`: backup before the first migrating or post-parse-error save). `FolderProfileViewModel.EffectiveConfig` is the single seam every action and `WatchedFolderService` read; `CurrentConfig` stays raw and is used by the Settings tab (`ExclusionSettingsViewModel`) only. `Handlers/Repomix/RepomixIgnoreBuilder` turns the lists and the folder's `.vtignore` into Repomix `--ignore` globs; the handoff and overview builders pass the effective config to Repomix. Built-in presets ship in `VecTool.Studio/Presets/*.json`.
 - **Handler → UI channel**: handlers call `IUserInterface` (`AvaloniaUserInterface`, which posts once to the UI thread and forwards to `ShellUiSink`, which updates `ShellState`).
-- Tests: `VecTool.Studio.Tests` (ViewModels only, NSubstitute for the seams).
+- Tests: `VecTool.Studio.Tests` (ViewModels only, NSubstitute for the seams); `VecTool.Specs` (Reqnroll feature files: the rules of S3a, catalog in `.doc/rules-overview.md`).
 
 ### 2. Application Layer (`Handlers`)
 

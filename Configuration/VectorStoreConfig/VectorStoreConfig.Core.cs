@@ -20,6 +20,18 @@ namespace VecTool.Configuration
             set => _watchedFolders = value ?? new List<string>();
         }
         
+        private List<string> _presets = new();
+
+        /// <summary>Names of the exclusion presets this profile uses (files in the user's presets folder).</summary>
+        public List<string> Presets
+        {
+            get => _presets;
+            set => _presets = value ?? new List<string>();
+        }
+
+        /// <summary>Profile file schema: 1 = exclusion lists are snapshots of the global list (also when absent in JSON), 2 = lists hold extras only.</summary>
+        public int SchemaVersion { get; set; } = 1;
+
         [JsonConstructor]
         public VectorStoreConfig()
         {
@@ -73,7 +85,9 @@ namespace VecTool.Configuration
                 FolderPaths = new List<string>(FolderPaths),
                 ExcludedFiles = new List<string>(ExcludedFiles),
                 ExcludedFolders = new List<string>(ExcludedFolders),
-                WatchedFolders = new List<string>(WatchedFolders)
+                WatchedFolders = new List<string>(WatchedFolders),
+                Presets = new List<string>(Presets),
+                SchemaVersion = SchemaVersion
             };
         }
     }

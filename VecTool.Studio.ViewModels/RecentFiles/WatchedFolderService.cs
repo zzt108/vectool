@@ -112,8 +112,7 @@ public sealed class WatchedFolderService : IDisposable
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        var excluded = configs
-            .SelectMany(c => c.ExcludedFolders ?? new List<string>())
+        var excluded = _profiles.EffectiveExcludedFoldersOfAllProfiles()
             .Concat(ExcludedFolderRule.AlwaysExcluded)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();

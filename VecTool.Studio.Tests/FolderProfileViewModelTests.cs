@@ -35,7 +35,7 @@ public class FolderProfileViewModelTests
     }
 
     private FolderProfileViewModel Create() =>
-        new(_store, _last, _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        new(_store, TestExclusions.Real(), _last, _dialogs, NullLogger<FolderProfileViewModel>.Instance);
 
     // ---- Profile.LoadRestoresLast
 
@@ -777,5 +777,34 @@ public class FolderProfileViewModelTests
         vm.SelectedProfile = null;
 
         vm.WatchedFolders.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task UpdateExclusions_SavesAndShowsInEffectiveConfig()
+    {
+        var vm = Create();
+
+        var ok = await vm.UpdateExclusionsAsync("A", ["dotnet"], ["*.log"], ["old-docs"]);
+
+        ok.ShouldBeTrue();
+        _profiles["A"].Presets.ShouldBe(["dotnet"]);
+        _store.Received(1).SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+        vm.SelectedProfile = "A";
+        vm.EffectiveConfig.ExcludedFolders.ShouldContain("old-docs");
+        vm.EffectiveConfig.ExcludedFiles.ShouldContain("*.log");
+    }
+
+    [Test]
+    public async Task UpdateExclusions_SaveFails_RollsBack()
+    {
+        _profiles["A"].ExcludedFolders = ["keep"];
+        _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Throw(new IOException("disk"));
+        var vm = Create();
+
+        var ok = await vm.UpdateExclusionsAsync("A", ["dotnet"], [], ["other"]);
+
+        ok.ShouldBeFalse();
+        _profiles["A"].ExcludedFolders.ShouldBe(["keep"]);
+        _profiles["A"].Presets.ShouldBeEmpty();
     }
 }

@@ -81,7 +81,7 @@ public sealed partial class ActionsViewModel : ObservableObject
     private Task ConvertToMarkdownAsync() =>
         _runner.RunAsync("ConvertToMarkdown", requireFolders: true, async () =>
         {
-            var config = _folders.CurrentConfig;
+            var config = _folders.EffectiveConfig;
             var suggested = await _paths.SuggestAsync(ProfileName, config, RecentFileType.Codebase_Md, "");
             var outputPath = await _dialogs.PickSaveFileAsync("Save as Markdown...", suggested, MarkdownFilters);
             if (outputPath is null)
@@ -97,7 +97,7 @@ public sealed partial class ActionsViewModel : ObservableObject
     private Task GetGitChangesAsync() =>
         _runner.RunAsync("GetGitChanges", requireFolders: true, async () =>
         {
-            var config = _folders.CurrentConfig;
+            var config = _folders.EffectiveConfig;
             var gitSuggested = await _paths.SuggestAsync(ProfileName, config, RecentFileType.Git_Md, "");
             var mdSuggested = await _paths.SuggestAsync(ProfileName, config, RecentFileType.Codebase_Md, "");
             var gitPath = await _dialogs.PickSaveFileAsync("Save Git Changes As...", gitSuggested, MarkdownFilters);
@@ -119,7 +119,7 @@ public sealed partial class ActionsViewModel : ObservableObject
     private Task FileSizeSummaryAsync() =>
         _runner.RunAsync("FileSizeSummary", requireFolders: true, async () =>
         {
-            var config = _folders.CurrentConfig;
+            var config = _folders.EffectiveConfig;
             var suggested = await _paths.SuggestAsync(ProfileName, config, RecentFileType.Summary_Md, "");
             var outputPath = await _dialogs.PickSaveFileAsync("Save File Size Summary As...", suggested, MarkdownFilters);
             if (outputPath is null)
@@ -135,7 +135,7 @@ public sealed partial class ActionsViewModel : ObservableObject
     private Task RunTestsAsync() =>
         _runner.RunAsync("RunTests", requireFolders: true, async () =>
         {
-            var config = _folders.CurrentConfig;
+            var config = _folders.EffectiveConfig;
             var solutions = _solutions.Find(config);
             if (solutions.Length == 0)
             {
@@ -178,7 +178,7 @@ public sealed partial class ActionsViewModel : ObservableObject
     private Task ExportRepomixCoreAsync(string commandName, RepomixOptions options, string suffix) =>
         _runner.RunAsync(commandName, requireFolders: true, async () =>
         {
-            var config = _folders.CurrentConfig;
+            var config = _folders.EffectiveConfig;
             var outputPath = await AskRepomixOutputPathAsync("Save Repomix Export As...", config, suffix);
             if (outputPath is null)
             {
@@ -195,7 +195,7 @@ public sealed partial class ActionsViewModel : ObservableObject
     private Task LlmHandoffPackAsync() =>
         _runner.RunAsync("LlmHandoffPack", requireFolders: true, async () =>
         {
-            var config = _folders.CurrentConfig;
+            var config = _folders.EffectiveConfig;
             var service = _handlers.CreateHandoffPackService(_folders.SelectedFolders[0]);
             var repoRoot = await service.ResolveRepoRootAsync(_folders.SelectedFolders[0]);
             if (repoRoot is null)
@@ -219,7 +219,7 @@ public sealed partial class ActionsViewModel : ObservableObject
 
             var branch = await _paths.GetBranchNameAsync(config);
             var onBase = branch is "master" or "main";
-            var result = await service.BuildAsync(repoRoot, featureFolder, outputPath);
+            var result = await service.BuildAsync(repoRoot, featureFolder, outputPath, config);
             await ShowRepomixSuccessAsync(
                 result,
                 "Successfully generated handoff pack at:",
@@ -231,7 +231,7 @@ public sealed partial class ActionsViewModel : ObservableObject
     private Task LlmProjectOverviewAsync() =>
         _runner.RunAsync("LlmProjectOverview", requireFolders: true, async () =>
         {
-            var config = _folders.CurrentConfig;
+            var config = _folders.EffectiveConfig;
             var service = _handlers.CreateHandoffPackService(_folders.SelectedFolders[0]);
             var repoRoot = await service.ResolveRepoRootAsync(_folders.SelectedFolders[0]);
             if (repoRoot is null)
@@ -245,7 +245,7 @@ public sealed partial class ActionsViewModel : ObservableObject
                 return;
             }
 
-            var result = await service.BuildOverviewAsync(repoRoot, outputPath);
+            var result = await service.BuildOverviewAsync(repoRoot, outputPath, config);
             await ShowRepomixSuccessAsync(result, "Successfully generated project overview at:");
         });
 

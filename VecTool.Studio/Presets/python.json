@@ -1,0 +1,1 @@
+{ "version": 1, "excludedFiles": ["*.pyc"], "excludedFolders": ["__pycache__", ".venv", "venv"], "markers": ["pyproject.toml", "requirements.txt"] }

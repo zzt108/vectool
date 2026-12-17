@@ -49,7 +49,7 @@ public class ActionsViewModelTests
         {
             _config.FolderPaths = new List<string>();
         }
-        var folders = new FolderProfileViewModel(_store, Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        var folders = new FolderProfileViewModel(_store, TestExclusions.Identity(), Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
         var runner = new ActionRunner(folders, _state, _dialogs, NullLogger<ActionRunner>.Instance);
         return new ActionsViewModel(runner, folders, _state, _dialogs, _factory, _paths, _solutions);
     }
@@ -376,8 +376,8 @@ public class ActionsViewModelTests
         var service = Substitute.For<IHandoffPackService>();
         service.ResolveRepoRootAsync(Arg.Any<string>()).Returns(repoRoot);
         service.FindActiveFeatureFolder(Arg.Any<string>()).Returns(@"C:\r\.doc\f");
-        service.BuildAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>()).Returns(new RepomixResult(@"D:\out\h.xml", 10));
-        service.BuildOverviewAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(new RepomixResult(@"D:\out\o.xml", 10));
+        service.BuildAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<VectorStoreConfig>()).Returns(new RepomixResult(@"D:\out\h.xml", 10));
+        service.BuildOverviewAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<VectorStoreConfig>()).Returns(new RepomixResult(@"D:\out\o.xml", 10));
         _factory.CreateHandoffPackService(Arg.Any<string>()).Returns(service);
         _paths.GetBranchNameAsync(Arg.Any<VectorStoreConfig>()).Returns(branch);
         return service;
@@ -404,7 +404,7 @@ public class ActionsViewModelTests
 
         await vm.LlmHandoffPackCommand.ExecuteAsync(null);
 
-        await service.DidNotReceive().BuildAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>());
+        await service.DidNotReceive().BuildAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<VectorStoreConfig>());
     }
 
     [TestCase("master")]
@@ -444,7 +444,7 @@ public class ActionsViewModelTests
 
         await vm.LlmHandoffPackCommand.ExecuteAsync(null);
 
-        await service.Received(1).BuildAsync(@"C:\r", @"C:\r\.doc\f", @"D:\out\h.xml");
+        await service.Received(1).BuildAsync(@"C:\r", @"C:\r\.doc\f", @"D:\out\h.xml", Arg.Any<VectorStoreConfig>());
         await _dialogs.Received(1).ShowMessageAsync("Success", Arg.Is<string>(m => m.EndsWith("Check the pack for secrets before uploading it.")), MessageType.Information);
         await _paths.Received().SuggestAsync("p", _config, RecentFileType.Repomix_Xml, "_handoff");
     }
@@ -459,7 +459,7 @@ public class ActionsViewModelTests
         await vm.LlmProjectOverviewCommand.ExecuteAsync(null);
 
         await _paths.Received(1).SuggestAsync("p", _config, RecentFileType.Repomix_Xml, "_overview");
-        await service.Received(1).BuildOverviewAsync(@"C:\r", @"D:\out\o.xml");
+        await service.Received(1).BuildOverviewAsync(@"C:\r", @"D:\out\o.xml", Arg.Any<VectorStoreConfig>());
         await _dialogs.Received(1).ShowMessageAsync("Success", Arg.Is<string>(m => m.Contains(@"D:\out\o.xml")), MessageType.Information);
     }
 

@@ -93,7 +93,7 @@ public class WatchedFolderServiceTests
         var store = Substitute.For<IProfileStore>();
         store.LoadAll().Returns(_ => _profiles);
         store.CreateDefault().Returns(_ => new VectorStoreConfig());
-        _vm = new FolderProfileViewModel(store, Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        _vm = new FolderProfileViewModel(store, TestExclusions.Real(), Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
         _service = new WatchedFolderService(
             _watcher,
             _files,

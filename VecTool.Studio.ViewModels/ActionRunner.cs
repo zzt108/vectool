@@ -40,9 +40,11 @@ public sealed class ActionRunner
         }
 
         _state.IsBusy = true;
+        _folders.ClearResolveWarnings();
         try
         {
             await body();
+            ReportExclusionWarnings();
         }
         catch (Exception ex)
         {
@@ -52,6 +54,22 @@ public sealed class ActionRunner
         finally
         {
             _state.IsBusy = false;
+        }
+    }
+
+    /// <summary>A missing or broken preset in the resolve the export used means it excluded less: say so in the status line (no dialog).</summary>
+    private void ReportExclusionWarnings()
+    {
+        if (!_folders.HasFolders)
+        {
+            return;
+        }
+
+        var warnings = _folders.LastResolveWarnings;
+        if (warnings.Count > 0)
+        {
+            _logger.LogWarning("Exported with exclusion warnings: {Warnings}", string.Join(" ", warnings));
+            _state.StatusText = "Exclusion warnings: " + string.Join(" ", warnings);
         }
     }
 }

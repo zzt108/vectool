@@ -1,0 +1,1 @@
+{ "version": 1, "excludedFiles": [], "excludedFolders": ["node_modules", "dist"], "markers": ["package.json"] }

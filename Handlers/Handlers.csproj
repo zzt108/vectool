@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="UnitTests" />
+    <InternalsVisibleTo Include="VecTool.Specs" />
   </ItemGroup>
 
   <ItemGroup>

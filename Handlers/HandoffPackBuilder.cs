@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using VecTool.Configuration;
 using VecTool.Core.Abstractions;
 
 namespace VecTool.Handlers
@@ -63,7 +64,7 @@ namespace VecTool.Handlers
         /// </summary>
         /// <param name="featureFolder">Absolute feature folder path, or null to build without feature docs (warns).</param>
         public async Task<RepomixResult?> BuildAsync(
-            string repoRoot, string? featureFolder, string outputPath, CancellationToken ct = default)
+            string repoRoot, string? featureFolder, string outputPath, VectorStoreConfig? config = null, CancellationToken ct = default)
         {
             var warnings = new List<string>();
             var include = new List<string>();
@@ -134,7 +135,7 @@ namespace VecTool.Handlers
                     InstructionFilePath: instructionFile,
                     ConfigFilePath: configFile);
 
-                return await repomix.RunRepomixAsync(repoRoot, outputPath, null, options, ct).ConfigureAwait(false);
+                return await repomix.RunRepomixAsync(repoRoot, outputPath, config, options, ct).ConfigureAwait(false);
             }
             finally
             {
@@ -148,7 +149,7 @@ namespace VecTool.Handlers
         /// instruction header = overview text + project CLAUDE.md only.
         /// </summary>
         public async Task<RepomixResult?> BuildOverviewAsync(
-            string repoRoot, string outputPath, CancellationToken ct = default)
+            string repoRoot, string outputPath, VectorStoreConfig? config = null, CancellationToken ct = default)
         {
             var instruction = AppendFile(
                 HandoffResources.OverviewInstructions, "Project instructions (CLAUDE.md)", Path.Combine(repoRoot, "CLAUDE.md"));
@@ -164,7 +165,7 @@ namespace VecTool.Handlers
                 await File.WriteAllTextAsync(instructionFile, instruction, new UTF8Encoding(false), ct).ConfigureAwait(false);
 
                 var options = RepomixOptions.Lean with { InstructionFilePath = instructionFile };
-                return await repomix.RunRepomixAsync(repoRoot, outputPath, null, options, ct).ConfigureAwait(false);
+                return await repomix.RunRepomixAsync(repoRoot, outputPath, config, options, ct).ConfigureAwait(false);
             }
             finally
             {

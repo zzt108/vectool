@@ -1,0 +1,1 @@
+{ "version": 1, "excludedFiles": [], "excludedFolders": [".dart_tool", "ephemeral", "build"], "markers": ["pubspec.yaml"] }

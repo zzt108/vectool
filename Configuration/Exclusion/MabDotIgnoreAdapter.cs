@@ -30,7 +30,7 @@ public sealed class MabDotIgnoreAdapter : IIgnorePatternMatcher
         _loadedRootPath = rootPath;
 
         var gitignorePath = Path.Combine(rootPath, ".gitignore");
-        var vtignorePath = Path.Combine(rootPath, ".vtignore");
+        var vtignorePath = Path.Combine(rootPath, VtIgnore.FileName);
 
         var patternsToLoad = new List<string>();
 

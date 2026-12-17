@@ -79,8 +79,13 @@ namespace VecTool.Handlers
                 userInterface.WorkStart($"Exporting codebase with Repomix...", new[] { targetDirectory });
 
                 // ✅ Step 2: Build repomix command arguments
-                var args = BuildRepomixArguments(targetDirectory, outputPath, command, options ?? new RepomixOptions());
+                var ignore = BuildIgnore(targetDirectory, vectorStoreConfig);
+                var args = BuildRepomixArguments(targetDirectory, outputPath, command, options ?? new RepomixOptions(), ignore);
                 logger.LogDebug($"Repomix args: {args}");
+                if (args.Length > MaxSafeArgumentLength)
+                {
+                    logger.LogWarning($"Repomix argument line is {args.Length} chars (Windows limit is 8191); the run may fail.");
+                }
 
                 // ✅ Step 3: Execute repomix
                 var result = await processRunner.RunAsync(
@@ -300,7 +305,8 @@ namespace VecTool.Handlers
             string targetDirectory,
             string outputPath,
             string command,
-            RepomixOptions options)
+            RepomixOptions options,
+            IReadOnlyList<string>? ignoreGlobs = null)
         {
             using var _ = logger.SetContext()
                 .Add("Command", command)
@@ -322,17 +328,41 @@ namespace VecTool.Handlers
             if (options.InstructionFilePath != null)
                 args += $"--instruction-file-path \"{Normalize(options.InstructionFilePath)}\" ";
 
+            if (ignoreGlobs is { Count: > 0 })
+            {
+                args += $"--ignore \"{string.Join(",", ignoreGlobs)}\" ";
+            }
+
             // ✅ Output file - use forward slashes for cross-platform compatibility
             args += $"--output \"{Normalize(outputPath)}\" ";
 
             // ✅ Target directory - use forward slashes
             args += $"\"{Normalize(targetDirectory)}\"";
 
-            // TODO: Future enhancement - map VectorStoreConfig exclusions to repomix --ignore patterns
             // Never add --no-security-check: Repomix's secret scan stays on.
 
             logger.LogDebug($"Built args: {args}");
             return args.Trim();
+        }
+
+        private const int MaxSafeArgumentLength = 6000;
+
+        /// <summary>Globs from the config's lists plus the target folder's own <c>.vtignore</c>; skipped patterns are logged.</summary>
+        internal static IReadOnlyList<string> BuildIgnore(string targetDirectory, VectorStoreConfig? config)
+        {
+            var vtIgnore = Path.Combine(targetDirectory, VtIgnore.FileName);
+            var lines = File.Exists(vtIgnore) ? File.ReadAllLines(vtIgnore) : [];
+            var result = RepomixIgnoreBuilder.Build(
+                config?.ExcludedFolders ?? [],
+                config?.ExcludedFiles ?? [],
+                lines);
+            foreach (var skipped in result.Skipped)
+            {
+                logger.LogWarning($"Repomix ignore skipped: {skipped}");
+            }
+
+            logger.LogInformation($"Repomix --ignore: {result.Globs.Count} globs, {string.Join(",", result.Globs).Length} chars");
+            return result.Globs;
         }
 
         private static string Normalize(string path) => path.Replace("\\", "/");

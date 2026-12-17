@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:VecTool.Studio.ViewModels.Settings"
+             x:Class="VecTool.Studio.Views.ExclusionSettingsView"
+             x:DataType="s:ExclusionSettingsViewModel"
+             x:CompileBindings="True">
+
+  <Grid Margin="12" ColumnDefinitions="*,12,*" RowDefinitions="Auto,*">
+
+    <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+      <TextBlock Text="Exclusions for vector store:" VerticalAlignment="Center" />
+      <TextBlock Text="{Binding ProfileName}" FontWeight="Bold" VerticalAlignment="Center" />
+      <Button Content="Save" Command="{Binding SaveCommand}" />
+      <Button Content="Revert" Command="{Binding RevertCommand}" />
+      <TextBlock Text="unsaved changes" Foreground="Orange" VerticalAlignment="Center" IsVisible="{Binding IsDirty}" />
+    </StackPanel>
+
+    <!-- Left: what the user edits. -->
+    <ScrollViewer Grid.Row="1" Grid.Column="0">
+      <StackPanel Spacing="6" IsEnabled="{Binding HasProfile}">
+        <TextBlock Text="Language presets" FontWeight="Bold" />
+        <ItemsControl ItemsSource="{Binding Presets}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="s:PresetRowViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" />
+                <TextBlock Text="suggested" Foreground="SeaGreen" VerticalAlignment="Center" IsVisible="{Binding IsSuggested}" />
+                <TextBlock Text="update available" Foreground="Orange" VerticalAlignment="Center" IsVisible="{Binding UpdateAvailable}" />
+                <Button Content="Update"
+                        Command="{Binding UpdateCommand}"
+                        CommandParameter="{Binding Name}"
+                        IsVisible="{Binding UpdateAvailable}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="Extra folders (one per line)" FontWeight="Bold" Margin="0,8,0,0" />
+        <TextBox Text="{Binding FoldersText}" AcceptsReturn="True" MinHeight="90" />
+
+        <TextBlock Text="Extra files (one per line, wildcards allowed)" FontWeight="Bold" Margin="0,8,0,0" />
+        <TextBox Text="{Binding FilesText}" AcceptsReturn="True" MinHeight="90" />
+
+        <TextBlock Text="Project folders (.vtignore)" FontWeight="Bold" Margin="0,8,0,0" />
+        <ItemsControl ItemsSource="{Binding ProjectFolders}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="s:ProjectFolderRow">
+              <DockPanel Margin="0,2">
+                <Button DockPanel.Dock="Right"
+                        Content="Open .vtignore"
+                        Command="{Binding OpenCommand}"
+                        CommandParameter="{Binding Folder}" />
+                <TextBlock Text="{Binding Folder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Right: what the exports will use. -->
+    <DockPanel Grid.Row="1" Grid.Column="2">
+      <TextBlock DockPanel.Dock="Top" Text="Effective exclusions" FontWeight="Bold" Margin="0,0,0,6" />
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+        <TextBlock DockPanel.Dock="Right" Text="{Binding PreviewSummary}" Foreground="Silver" VerticalAlignment="Center" Margin="8,0,0,0" />
+        <TextBox Classes="clearButton" Text="{Binding PreviewFilter}" Watermark="Filter by pattern, kind or source..." />
+      </DockPanel>
+      <ListBox DockPanel.Dock="Bottom" ItemsSource="{Binding Warnings}" Foreground="Orange" MaxHeight="90" />
+      <DataGrid ItemsSource="{Binding Preview}" IsReadOnly="True" AutoGenerateColumns="False" CanUserSortColumns="True">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Pattern" Binding="{Binding Pattern}" SortMemberPath="Pattern" Width="*" />
+          <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" SortMemberPath="Kind" Width="Auto" />
+          <DataGridTextColumn Header="Source" Binding="{Binding SourceDisplay}" SortMemberPath="SourceDisplay" Width="*" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+  </Grid>
+</UserControl>

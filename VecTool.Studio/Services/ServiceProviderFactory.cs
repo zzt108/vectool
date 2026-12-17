@@ -5,6 +5,7 @@ using LogCtxShared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NLog.Extensions.Logging;
+using VecTool.Configuration;
 using VecTool.Configuration.Logging;
 using VecTool.Configuration.Services;
 using VecTool.Core.Configuration;
@@ -16,6 +17,7 @@ using System.Configuration;
 using VecTool.Studio.ViewModels;
 using VecTool.Studio.ViewModels.RecentFiles;
 using VecTool.Studio.ViewModels.RecentFiles.IO;
+using VecTool.Studio.ViewModels.Settings;
 using VecTool.Studio.ViewModels.Seams;
 
 namespace VecTool.Studio.Services;
@@ -54,6 +56,8 @@ public static class ServiceProviderFactory
         var provider = services.BuildServiceProvider();
         Console.WriteLine("[ServiceProviderFactory] ServiceProvider built successfully");
 
+        SeedPresets(provider);
+
         // ✅ MODIFIED: Use LogCtx for structured logging
         using (Props p = logger.SetContext()
             .Add("ServiceCount", services.Count))
@@ -62,6 +66,19 @@ public static class ServiceProviderFactory
         }
 
         return provider;
+    }
+
+    /// <summary>Copies the built-in presets the user does not have yet; a failure is logged and the app starts anyway.</summary>
+    private static void SeedPresets(IServiceProvider provider)
+    {
+        try
+        {
+            provider.GetRequiredService<IPresetStore>().SeedBuiltIns();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Could not seed the built-in exclusion presets");
+        }
     }
 
     private static void ConfigureLogging(IServiceCollection services)
@@ -119,6 +136,13 @@ public static class ServiceProviderFactory
         });
 
         services.AddSingleton<IProfileStore, ProfileStore>();
+
+        // Layered exclusions: presets in %APPDATA%\VecTool\presets, seeded from the built-ins next to the exe.
+        services.AddSingleton<IPresetStore>(_ => new FilePresetStore(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VecTool", "presets"),
+            Path.Combine(AppContext.BaseDirectory, "Presets")));
+        services.AddSingleton<IEffectiveExclusions>(sp => new EffectiveExclusions(sp.GetRequiredService<IPresetStore>()));
+        services.AddSingleton<IVtIgnoreFiles, VtIgnoreFiles>();
         services.AddSingleton<IOutputPathSuggester, OutputPathSuggester>();
         services.AddSingleton<IHandlerFactory, HandlerFactory>();
         services.AddSingleton<ISolutionFinder, SolutionFinder>();
@@ -152,6 +176,7 @@ public static class ServiceProviderFactory
         services.AddSingleton<RecentFilesViewModel>();
         services.AddSingleton<ActionRunner>();
         services.AddSingleton<ActionsViewModel>();
+        services.AddSingleton<ExclusionSettingsViewModel>();
         services.AddSingleton<MainWindowViewModel>();
     }
 }

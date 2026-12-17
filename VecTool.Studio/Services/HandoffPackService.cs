@@ -1,3 +1,4 @@
+using VecTool.Configuration;
 using VecTool.Handlers;
 using VecTool.Studio.ViewModels.Seams;
 
@@ -13,9 +14,9 @@ public sealed class HandoffPackService : IHandoffPackService
 
     public string? FindActiveFeatureFolder(string repoRoot) => _builder.FindActiveFeatureFolder(repoRoot);
 
-    public Task<RepomixResult?> BuildAsync(string repoRoot, string? featureFolder, string outputPath) =>
-        _builder.BuildAsync(repoRoot, featureFolder, outputPath);
+    public Task<RepomixResult?> BuildAsync(string repoRoot, string? featureFolder, string outputPath, VectorStoreConfig config) =>
+        _builder.BuildAsync(repoRoot, featureFolder, outputPath, config);
 
-    public Task<RepomixResult?> BuildOverviewAsync(string repoRoot, string outputPath) =>
-        _builder.BuildOverviewAsync(repoRoot, outputPath);
+    public Task<RepomixResult?> BuildOverviewAsync(string repoRoot, string outputPath, VectorStoreConfig config) =>
+        _builder.BuildOverviewAsync(repoRoot, outputPath, config);
 }

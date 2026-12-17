@@ -38,7 +38,7 @@ public class MainWindowViewModelTests
 
     private MainWindowViewModel Create()
     {
-        var folders = new FolderProfileViewModel(_store, Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        var folders = new FolderProfileViewModel(_store, TestExclusions.Real(), Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
         var runner = new ActionRunner(folders, _state, _dialogs, NullLogger<ActionRunner>.Instance);
         var actions = new ActionsViewModel(runner, folders, _state, _dialogs, Substitute.For<IHandlerFactory>(), Substitute.For<IOutputPathSuggester>(), Substitute.For<ISolutionFinder>());
         var manager = Substitute.For<IRecentFilesManager>();
@@ -48,7 +48,9 @@ public class MainWindowViewModelTests
             new WatchedFileFilter(null), TimeProvider.System, folders, NullLogger<WatchedFolderService>.Instance);
         var recent = new RecentFilesViewModel(manager, folders, files, Substitute.For<IFileShellService>(), _dialogs,
             new FakeUiDispatcher(), new FakeBackgroundRunner(), _state, watched, TimeProvider.System, NullLogger<RecentFilesViewModel>.Instance);
-        return new MainWindowViewModel(folders, _state, actions, recent, _dialogs, _shell, NullLogger<MainWindowViewModel>.Instance);
+        var settings = new VecTool.Studio.ViewModels.Settings.ExclusionSettingsViewModel(folders, TestExclusions.Real(), Substitute.For<VecTool.Configuration.IPresetStore>(),
+            _dialogs, Substitute.For<IVtIgnoreFiles>(), Substitute.For<IFileShellService>(), NullLogger<VecTool.Studio.ViewModels.Settings.ExclusionSettingsViewModel>.Instance);
+        return new MainWindowViewModel(folders, _state, actions, recent, settings, _dialogs, _shell, NullLogger<MainWindowViewModel>.Instance);
     }
 
     [Test]

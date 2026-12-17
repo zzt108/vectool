@@ -54,6 +54,20 @@ namespace UnitTests.Handlers
         }
 
         [Test]
+        public void NoGlobs_AddNoIgnoreArgument()
+        {
+            RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), [])
+                .ShouldNotContain("--ignore");
+        }
+
+        [Test]
+        public void TwoGlobs_AreJoinedIntoOneIgnoreArgument()
+        {
+            RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), ["**/obj/**", "**/*.log"])
+                .ShouldContain("--ignore \"**/obj/**,**/*.log\"");
+        }
+
+        [Test]
         public void NpxCommand_StartsWithRepomixSubcommand()
         {
             RepomixHandler.BuildRepomixArguments(Target, Output, @"C:\Program Files\nodejs\npx.cmd", new RepomixOptions())

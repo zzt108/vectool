@@ -1,0 +1,1 @@
+{ "version": 1, "excludedFiles": ["*.vsidx", "*.testlog", "*.user"], "excludedFolders": ["obj", "bin", "x64", "x86", "packages", "TestResults"], "markers": ["*.sln", "*.csproj"] }

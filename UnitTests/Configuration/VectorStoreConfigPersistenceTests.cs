@@ -82,6 +82,61 @@ namespace UnitTests.Configuration
             clone.WatchedFolders.ShouldNotBeSameAs(config.WatchedFolders);
         }
 
+        // ---- Profile.Presets / SchemaVersion
+
+        [TestCase("""{ "A": { "FolderPaths": [] } }""")]
+        [TestCase("""{ "A": { "Presets": null } }""")]
+        public void PresetsAndSchemaVersion_MissingInJson_EmptyPresetsAndVersion1(string json)
+        {
+            Directory.CreateDirectory(_tempBase);
+            var path = Path.Combine(_tempBase, "stores.json");
+            File.WriteAllText(path, json);
+
+            var loaded = VectorStoreConfig.LoadAll(path)["A"];
+
+            loaded.Presets.ShouldBeEmpty();
+            loaded.SchemaVersion.ShouldBe(1);
+        }
+
+        [Test]
+        public void PresetsAndSchemaVersion_RoundTrip_KeepsBoth()
+        {
+            var path = Path.Combine(_tempBase, "stores.json");
+            var configs = new Dictionary<string, VectorStoreConfig>
+            {
+                ["A"] = new VectorStoreConfig { Presets = new List<string> { "dotnet", "node" }, SchemaVersion = 2 },
+            };
+
+            VectorStoreConfig.SaveAllOrThrow(configs, path);
+
+            var loaded = VectorStoreConfig.LoadAll(path)["A"];
+            loaded.Presets.ShouldBe(new[] { "dotnet", "node" });
+            loaded.SchemaVersion.ShouldBe(2);
+        }
+
+        [Test]
+        public void PresetsAndSchemaVersion_Clone_CopiesBothIntoAnotherList()
+        {
+            var config = new VectorStoreConfig { Presets = new List<string> { "dotnet" }, SchemaVersion = 2 };
+
+            var clone = config.Clone();
+
+            clone.Presets.ShouldBe(new[] { "dotnet" });
+            clone.Presets.ShouldNotBeSameAs(config.Presets);
+            clone.SchemaVersion.ShouldBe(2);
+        }
+
+        [Test]
+        public void CreateEmptyProfile_NoExtrasNoPresets_SchemaVersion2()
+        {
+            var profile = VectorStoreConfig.CreateEmptyProfile();
+
+            profile.ExcludedFiles.ShouldBeEmpty();
+            profile.ExcludedFolders.ShouldBeEmpty();
+            profile.Presets.ShouldBeEmpty();
+            profile.SchemaVersion.ShouldBe(2);
+        }
+
         [Test]
         public void ResolveConfigPath_Precedence_ExplicitThenConfiguredThenDefault()
         {

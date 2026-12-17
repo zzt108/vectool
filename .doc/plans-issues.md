@@ -18,7 +18,15 @@
 - **Nits (F8-F9):** dispose `FolderState.Cancellation` in `WatchedFolderService`; watched-folder rollback after a profile switch during the save edits the other profile's view list. (F6 and F7, `IStorageFile` disposal and the awaited error dialog, were done in the Recent Files bundle, 2026-12-17.)
 - **Test gap:** the `null` and `[]` cases of `ExportSelectedFolders_InvalidInput_ThrowsArgumentException` run the same input, so the `FolderPaths == null` branch is not exercised (Stale MDHandler tests review F1; added 2026-12-17).
 
-## From Avalonia parity S3 (skipped 2026-12-16)
+## From Avalonia parity S3a (done 2026-12-17) - follow-ups
+
+- **S3b (not started):** include filter, remembered `.sln` for Run Tests, per-project Repomix options.
+- **Editable global list:** the global exclusions still live in `App.config` (read-only in the Settings tab). Move them to an editable file with a UI.
+- **`LegacyConfigAdapter.LoadFromRoot` fallback:** it reloads `FromAppConfig()` and so ignores presets and extras; harmless in Studio (not on the action path) but a trap for new callers.
+- **Repomix argument length:** the joined `--ignore` list is only logged and warned about above 6000 chars (Windows limit 8191). Fallback idea: write a Repomix config file with the ignore list.
+- **Presets are read per profile, not once per snapshot** in `WatchedFolderService.QueueSnapshot` (small files, no cache by design); add a per-call cache if profile counts grow.
+
+## From Avalonia parity S3 (skipped 2026-12-16, built as S3a 2026-12-17)
 
 - **Working Settings tab in Studio (per-profile excluded files/folders).** Also covers the request "should be possible to specify ignored folders in a project" (merged 2026-12-17). The model works (`PerVectorStoreSettings`: `From`, `Save`, 18 unit tests) and exports use the profile's `ExcludedFiles`/`ExcludedFolders`. Proposal: `SettingsViewModel` over `PerVectorStoreSettings` + `IProfileStore`, editing the currently selected profile (no second combo); inherit checkbox enables/disables the list; Save; Reset. Open: Reset meaning (discard edits vs back to global), inherit is inferred (list equals `App.config` global list), so a later `App.config` change makes an inherited profile look custom (a stored flag would change the JSON shape). `MainWindow.axaml` already has a `TabControl` (Recent Files, Main) to add the tab to.
 
