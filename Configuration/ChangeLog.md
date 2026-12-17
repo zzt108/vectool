@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- **Studio, Main tab:** **Remove Folder** for Selected folders, and **Edit Folder...** / **Edit Watched Folder...**: select a row, pick another folder, it replaces the old one at the same position. Every change is saved at once.
 - **VecTool.Studio (Avalonia) slice S1**: MVVM skeleton (`VecTool.Studio.ViewModels`, `VecTool.Studio.Tests`), folder profile select/create/remove/add folder, last selection, Convert to MD end to end, real recent files manager. `ConfiguredPath` expands `%APPDATA%` in configured paths; `VectorStoreConfig.SaveAllOrThrow`.
 - **Repomix Export (Lean)** menu action: `--compress --remove-comments --remove-empty-lines`.
 - **LLM Handoff Pack** menu action: instruction header (handoff text + user and project `CLAUDE.md`), active feature folder, changed files in full, uncommitted diff.

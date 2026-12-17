@@ -47,13 +47,17 @@ public sealed partial class FolderProfileViewModel : ObservableObject
     [ObservableProperty]
     private string _newProfileName = string.Empty;
 
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EditFolderCommand), nameof(RemoveFolderCommand))]
+    private string? _selectedFolder;
+
     public bool HasFolders => SelectedFolders.Count > 0;
 
     /// <summary>Watched folders of the selected profile.</summary>
     public ObservableCollection<string> WatchedFolders { get; } = new();
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RemoveWatchedFolderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveWatchedFolderCommand), nameof(EditWatchedFolderCommand))]
     private string? _selectedWatchedFolder;
 
     /// <summary>All profiles by name. UI thread only.</summary>
@@ -105,6 +109,7 @@ public sealed partial class FolderProfileViewModel : ObservableObject
     {
         SelectedFolders.Clear();
         WatchedFolders.Clear();
+        SelectedFolder = null;
         SelectedWatchedFolder = null;
         if (name is null || !_all.TryGetValue(name, out var cfg))
         {
@@ -290,6 +295,128 @@ public sealed partial class FolderProfileViewModel : ObservableObject
                 SelectedWatchedFolder = folder;
             },
             "Could not remove the watched folder");
+    }
+
+    /// <summary>
+    /// Replaces the entry at <paramref name="index"/> in the config list and the shown list, selects the new value and saves.
+    /// On failure the old value goes back to the same index and is selected again.
+    /// </summary>
+    private async Task ReplaceAtAsync(
+        List<string> configList,
+        ObservableCollection<string> shown,
+        int index,
+        string newValue,
+        Action<string?> select,
+        string failure)
+    {
+        var old = configList[index];
+        configList[index] = newValue;
+        shown[index] = newValue;
+        select(newValue);
+
+        await TrySaveAsync(
+            () =>
+            {
+                configList[index] = old;
+                shown[index] = old;
+                select(old);
+            },
+            failure);
+    }
+
+    private bool HasSelectedFolder() => SelectedFolder is not null;
+
+    [RelayCommand(CanExecute = nameof(HasSelectedFolder))]
+    private async Task EditFolderAsync()
+    {
+        using Props p = _logger.SetContext().Add("CommandName", "EditFolder");
+
+        var old = SelectedFolder;
+        if (old is null || SelectedProfile is null || !_all.TryGetValue(SelectedProfile, out var config))
+        {
+            return;
+        }
+
+        var index = config.FolderPaths?.IndexOf(old) ?? -1;
+        if (index < 0)
+        {
+            return;
+        }
+
+        var picked = await _dialogs.PickFolderAsync($"Select a folder to replace '{old}'", old);
+        if (picked is null
+            || picked.Equals(old, StringComparison.Ordinal)
+            || SelectedFolders.Contains(picked, StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        await ReplaceAtAsync(config.FolderPaths!, SelectedFolders, index, picked, f => SelectedFolder = f, "Could not save the folder");
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedFolder))]
+    private async Task RemoveFolderAsync()
+    {
+        using Props p = _logger.SetContext().Add("CommandName", "RemoveFolder");
+
+        var folder = SelectedFolder;
+        if (folder is null || SelectedProfile is null || !_all.TryGetValue(SelectedProfile, out var config))
+        {
+            return;
+        }
+
+        var index = config.FolderPaths?.IndexOf(folder) ?? -1;
+        if (index < 0)
+        {
+            return;
+        }
+
+        config.FolderPaths!.RemoveAt(index);
+        SelectedFolders.RemoveAt(index);
+        SelectedFolder = null;
+
+        await TrySaveAsync(
+            () =>
+            {
+                config.FolderPaths.Insert(index, folder);
+                SelectedFolders.Insert(index, folder);
+                SelectedFolder = folder;
+            },
+            "Could not remove the folder");
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedWatchedFolder))]
+    private async Task EditWatchedFolderAsync()
+    {
+        using Props p = _logger.SetContext().Add("CommandName", "EditWatchedFolder");
+
+        var old = SelectedWatchedFolder;
+        if (old is null || SelectedProfile is null || !_all.TryGetValue(SelectedProfile, out var config))
+        {
+            return;
+        }
+
+        var index = config.WatchedFolders.IndexOf(old);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var picked = PathUtil.TryNormalize(
+            await _dialogs.PickFolderAsync($"Select a folder to replace '{old}'", PathUtil.TryNormalize(old)));
+        if (picked is null)
+        {
+            return;
+        }
+
+        // Matches any entry, the edited one included: same folder (also via the variable form) or a duplicate of another entry.
+        if (config.WatchedFolders.Any(existing => picked.Equals(PathUtil.TryNormalize(existing), StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        var stored = PathUtil.ContractKnownFolders(picked);
+        await ReplaceAtAsync(config.WatchedFolders, WatchedFolders, index, stored, f => SelectedWatchedFolder = f, "Could not save the watched folder");
     }
 
     /// <summary>Saves all profiles; on failure rolls the change back and shows the error.</summary>

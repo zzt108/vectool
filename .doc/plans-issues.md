@@ -3,7 +3,7 @@
 ## Open
 - app icon should be used in avalonia
 - cannot drop file from recent files to VS Code. (maybe a VS Code issue)
-- main form: actual:cannot edit/remove Selected folders and watched folders. 
+- **Selected folders and Watched folders use different duplicate rules.** Selected folders compare the raw path ordinally (`C:\a` and `c:\A\` both allowed); Watched folders normalize and ignore case. Unify them (touches data already on disk). Found in the edit/remove feature, 2026-12-17.
 - there should be an open with ... command on recent files table
 - **`RecentFilesOutputManager.BuildOutputPath` returns a bare file name without a date** (no folder). Studio works around it in `OutputPathSuggester`. Cause (2026-12-17): `datedDir` is never assigned; with `when` set, `EnsureDatedDirectory` creates the folder but its path is discarded.
 - **"No ignore patterns found" is logged as ERROR and thrown** for folders without `.gitignore`/`.vtignore` patterns (`Configuration/Exclusion/MabDotIgnoreAdapter.cs`). **Expected:** a normal case, not an error. (From S1 Phase 4 review; added 2026-12-17.)

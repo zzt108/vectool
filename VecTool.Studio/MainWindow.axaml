@@ -74,13 +74,16 @@
           <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,8" Spacing="8">
             <TextBlock Text="Selected folders" FontWeight="Bold" VerticalAlignment="Center" />
             <Button Content="Select Folders..." Command="{Binding AddFolderCommand}" />
+            <Button Content="Edit Folder..." Command="{Binding EditFolderCommand}" />
+            <Button Content="Remove Folder" Command="{Binding RemoveFolderCommand}" />
           </StackPanel>
 
-          <ListBox Grid.Row="2" ItemsSource="{Binding SelectedFolders}" />
+          <ListBox Grid.Row="2" ItemsSource="{Binding SelectedFolders}" SelectedItem="{Binding SelectedFolder}" />
 
           <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,8" Spacing="8">
             <TextBlock Text="Watched folders" FontWeight="Bold" VerticalAlignment="Center" />
             <Button Content="Add Watched Folder..." Command="{Binding AddWatchedFolderCommand}" />
+            <Button Content="Edit Watched Folder..." Command="{Binding EditWatchedFolderCommand}" />
             <Button Content="Remove Watched Folder" Command="{Binding RemoveWatchedFolderCommand}" />
           </StackPanel>
 

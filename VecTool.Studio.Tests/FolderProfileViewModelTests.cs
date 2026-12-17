@@ -338,6 +338,155 @@ public class FolderProfileViewModelTests
         raised.ShouldBe(0);
     }
 
+    // ---- Profile.EditFolder
+
+    private void UseThreeFolders() =>
+        _profiles["A"].FolderPaths = new List<string> { @"C:\a", @"C:\b", @"C:\c" };
+
+    [Test]
+    public async Task EditFolder_Picked_ReplacedAtSamePositionAndSaved()
+    {
+        UseThreeFolders();
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\d");
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+        vm.SelectedFolder = @"C:\b";
+
+        await vm.EditFolderCommand.ExecuteAsync(null);
+
+        vm.SelectedFolders.ShouldBe(new[] { @"C:\a", @"C:\d", @"C:\c" });
+        _profiles["A"].FolderPaths.ShouldBe(new[] { @"C:\a", @"C:\d", @"C:\c" });
+        vm.SelectedFolder.ShouldBe(@"C:\d");
+        _store.Received(1).SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+        raised.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task EditFolder_PickerStartsAtOldFolder()
+    {
+        UseThreeFolders();
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\d");
+        var vm = Create();
+        vm.SelectedFolder = @"C:\b";
+
+        await vm.EditFolderCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).PickFolderAsync(Arg.Any<string>(), @"C:\b");
+    }
+
+    [Test]
+    public async Task EditFolder_Cancelled_NothingSaved()
+    {
+        UseThreeFolders();
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns((string?)null);
+        var vm = Create();
+        vm.SelectedFolder = @"C:\b";
+
+        await vm.EditFolderCommand.ExecuteAsync(null);
+
+        vm.SelectedFolders.ShouldBe(new[] { @"C:\a", @"C:\b", @"C:\c" });
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task EditFolder_SameFolder_NothingSaved()
+    {
+        UseThreeFolders();
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\b");
+        var vm = Create();
+        vm.SelectedFolder = @"C:\b";
+
+        await vm.EditFolderCommand.ExecuteAsync(null);
+
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task EditFolder_DuplicateOfOtherEntry_NothingSaved()
+    {
+        UseThreeFolders();
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\c");
+        var vm = Create();
+        vm.SelectedFolder = @"C:\b";
+
+        await vm.EditFolderCommand.ExecuteAsync(null);
+
+        vm.SelectedFolders.ShouldBe(new[] { @"C:\a", @"C:\b", @"C:\c" });
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task EditFolder_SaveThrows_OldRestoredAndError()
+    {
+        UseThreeFolders();
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\d");
+        _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Do(_ => throw new IOException("disk"));
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+        vm.SelectedFolder = @"C:\b";
+
+        await vm.EditFolderCommand.ExecuteAsync(null);
+
+        vm.SelectedFolders.ShouldBe(new[] { @"C:\a", @"C:\b", @"C:\c" });
+        _profiles["A"].FolderPaths.ShouldBe(new[] { @"C:\a", @"C:\b", @"C:\c" });
+        vm.SelectedFolder.ShouldBe(@"C:\b");
+        raised.ShouldBe(0);
+        await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("disk")), MessageType.Error);
+    }
+
+    [Test]
+    public void EditFolder_NoSelection_CannotExecute()
+    {
+        Create().EditFolderCommand.CanExecute(null).ShouldBeFalse();
+    }
+
+    // ---- Profile.RemoveFolder
+
+    [Test]
+    public async Task RemoveFolder_Selected_RemovedSavedAndRaised()
+    {
+        UseThreeFolders();
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+        vm.SelectedFolder = @"C:\a";
+
+        await vm.RemoveFolderCommand.ExecuteAsync(null);
+
+        vm.SelectedFolders.ShouldBe(new[] { @"C:\b", @"C:\c" });
+        _profiles["A"].FolderPaths.ShouldBe(new[] { @"C:\b", @"C:\c" });
+        vm.SelectedFolder.ShouldBeNull();
+        _store.Received(1).SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+        raised.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task RemoveFolder_SaveThrows_RestoredAndError()
+    {
+        UseThreeFolders();
+        _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Do(_ => throw new IOException("disk"));
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+        vm.SelectedFolder = @"C:\b";
+
+        await vm.RemoveFolderCommand.ExecuteAsync(null);
+
+        vm.SelectedFolders.ShouldBe(new[] { @"C:\a", @"C:\b", @"C:\c" });
+        _profiles["A"].FolderPaths.ShouldBe(new[] { @"C:\a", @"C:\b", @"C:\c" });
+        vm.SelectedFolder.ShouldBe(@"C:\b");
+        raised.ShouldBe(0);
+        await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("disk")), MessageType.Error);
+    }
+
+    [Test]
+    public void RemoveFolder_NoSelection_CannotExecute()
+    {
+        Create().RemoveFolderCommand.CanExecute(null).ShouldBeFalse();
+    }
+
     // ---- Profile.AddWatchedFolder
 
     [Test]
@@ -477,6 +626,121 @@ public class FolderProfileViewModelTests
         Create().RemoveWatchedFolderCommand.CanExecute(null).ShouldBeFalse();
     }
 
+    // ---- Profile.EditWatchedFolder
+
+    private static string AppData(params string[] parts) =>
+        Path.Combine(new[] { Environment.GetEnvironmentVariable("APPDATA")! }.Concat(parts).ToArray());
+
+    private void UseWatched(params string[] folders) => _profiles["A"].WatchedFolders.AddRange(folders);
+
+    [Test]
+    public async Task EditWatchedFolder_Picked_NormalizedReplacedAndSaved()
+    {
+        UseWatched(@"C:\w1", @"C:\w2", @"C:\w3");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\n\");
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+        vm.SelectedWatchedFolder = @"C:\w2";
+
+        await vm.EditWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"C:\w1", @"C:\n", @"C:\w3" });
+        _profiles["A"].WatchedFolders.ShouldBe(new[] { @"C:\w1", @"C:\n", @"C:\w3" });
+        vm.SelectedWatchedFolder.ShouldBe(@"C:\n");
+        _store.Received(1).SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+        raised.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task EditWatchedFolder_UnderAppData_StoredWithVariable()
+    {
+        UseWatched(@"C:\w1");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(AppData("VecTool", "w"));
+        var vm = Create();
+        vm.SelectedWatchedFolder = @"C:\w1";
+
+        await vm.EditWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"%APPDATA%\VecTool\w" });
+        _profiles["A"].WatchedFolders.ShouldBe(new[] { @"%APPDATA%\VecTool\w" });
+    }
+
+    [Test]
+    public async Task EditWatchedFolder_StartsAtExpandedOldFolder()
+    {
+        UseWatched(@"%APPDATA%\VecTool\x");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns((string?)null);
+        var vm = Create();
+        vm.SelectedWatchedFolder = @"%APPDATA%\VecTool\x";
+
+        await vm.EditWatchedFolderCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).PickFolderAsync(Arg.Any<string>(), AppData("VecTool", "x"));
+    }
+
+    [Test]
+    public async Task EditWatchedFolder_DuplicateOfOtherEntryDifferentCase_NothingSaved()
+    {
+        UseWatched(@"C:\w1", @"C:\w2");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"c:\W2");
+        var vm = Create();
+        vm.SelectedWatchedFolder = @"C:\w1";
+
+        await vm.EditWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"C:\w1", @"C:\w2" });
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task EditWatchedFolder_SameFolderViaVariableForm_NothingSaved()
+    {
+        UseWatched(@"%APPDATA%\VecTool\w");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(AppData("VecTool", "w"));
+        var vm = Create();
+        vm.SelectedWatchedFolder = @"%APPDATA%\VecTool\w";
+
+        await vm.EditWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"%APPDATA%\VecTool\w" });
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task EditWatchedFolder_Cancelled_NothingSaved()
+    {
+        UseWatched(@"C:\w1");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns((string?)null);
+        var vm = Create();
+        vm.SelectedWatchedFolder = @"C:\w1";
+
+        await vm.EditWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"C:\w1" });
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task EditWatchedFolder_SaveThrows_OldRestoredAndError()
+    {
+        UseWatched(@"C:\w1", @"C:\w2");
+        _dialogs.PickFolderAsync(Arg.Any<string>(), Arg.Any<string?>()).Returns(@"C:\n");
+        _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Do(_ => throw new IOException("disk"));
+        var vm = Create();
+        var raised = 0;
+        vm.ProfilesChanged += (_, _) => raised++;
+        vm.SelectedWatchedFolder = @"C:\w1";
+
+        await vm.EditWatchedFolderCommand.ExecuteAsync(null);
+
+        vm.WatchedFolders.ShouldBe(new[] { @"C:\w1", @"C:\w2" });
+        _profiles["A"].WatchedFolders.ShouldBe(new[] { @"C:\w1", @"C:\w2" });
+        vm.SelectedWatchedFolder.ShouldBe(@"C:\w1");
+        raised.ShouldBe(0);
+        await _dialogs.Received(1).ShowMessageAsync(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("disk")), MessageType.Error);
+    }
+
     // ---- Profile.SwitchProfile
 
     [Test]
@@ -491,6 +755,17 @@ public class FolderProfileViewModelTests
 
         vm.WatchedFolders.ShouldBe(new[] { @"C:\wb" });
         vm.SelectedWatchedFolder.ShouldBeNull();
+    }
+
+    [Test]
+    public void SelectedProfileChanged_ClearsSelectedFolder()
+    {
+        var vm = Create();
+        vm.SelectedFolder = @"C:\a";
+
+        vm.SelectedProfile = "B";
+
+        vm.SelectedFolder.ShouldBeNull();
     }
 
     [Test]
