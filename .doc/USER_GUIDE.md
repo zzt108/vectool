@@ -81,7 +81,7 @@ The handoff and overview actions need git (the folder must be inside a repositor
 
 ## VecTool Studio (Avalonia)
 
-`VecTool.Studio` is the VecTool UI (the former WinForms UI was removed on 2026-12-17). Not available yet: the Settings tab (per-profile exclusions) and the prompt library browser. It covers:
+`VecTool.Studio` is the VecTool UI (the former WinForms UI was removed on 2026-12-17). Not available yet: the prompt library browser. It covers:
 
 - **Vector store profiles**: pick one from the drop-down, type a name and press **Create**, or press **Remove** to delete the selected profile (you are asked first; only the profile entry is removed, never the folders on disk). Your last selection is remembered.
 - **Folders**: add source folders to the selected profile.
@@ -93,7 +93,8 @@ The handoff and overview actions need git (the folder must be inside a repositor
 - **Selected folders** (on the **Main** tab, per profile): **Select Folders...** adds a folder; select a row, then **Edit Folder...** opens the folder picker at that folder and the folder you pick replaces it at the same position (the order is the export order), and **Remove Folder** removes the row (no confirmation). Every change is saved at once; picking the same or an already listed folder changes nothing.
 - **Watched folders** (on the **Main** tab, per profile): **Add Watched Folder...** / **Edit Watched Folder...** (select a row, pick the replacement) / **Remove Watched Folder**. A folder under your user profile is stored and shown with a variable, e.g. `%APPDATA%\VecTool\Generated\...` (also `%LOCALAPPDATA%`, `%USERPROFILE%`). Studio watches these folders (and their subfolders) while it runs, and at start-up adds the files that changed while it was closed (within the retention days). Only files matching `watchedFilePatterns` in `App.config` (default `*.md;*.xml`) are added; the profile's excluded folders and temp files are skipped. Watch specific folders such as a repo's `.doc` folder rather than a whole repo: the list holds at most 200 entries (`recentFilesMaxCount`), and a busy folder pushes older exports out.
   - The WinForms app shares the same list but keeps only 30 entries (its own `recentFilesMaxCount`): once WinForms saves the list, the older entries are gone.
-- Not yet in Studio: settings, prompts browser.
+- **Settings tab** (per profile, see "Exclusion Rules" below): tick **language presets**, type **extra folders** and **extra files** (one per line), an **included files** list (see "Include filter" below), see or clear the remembered **test solution**, and read the **Effective exclusions** table to see what the exports will skip and why. Click a column header to sort it; type in the filter box above the table to show only rows whose pattern, kind or source contains the text (the line next to it says "3 of 12 entries"). **Save** stores the profile, **Revert** goes back to the saved values. If you switch profile with unsaved edits, Studio asks "Save changes to '<profile>'?" (Yes saves to the profile you left). **Open .vtignore** (one button per project folder) opens the folder's `.vtignore`; if it does not exist, Studio asks before creating it. A preset marked "update available" has a newer built-in version: **Update** replaces your file and keeps a `.bak-<time>` copy.
+- Not yet in Studio: prompts browser.
 
 Profiles and recent files are shared with the WinForms app (`%APPDATA%\VecTool\`), so a profile created in one shows up in the other. Start it with `dotnet run --project VecTool.Studio/VecTool.Studio.csproj`; logs are in `VecTool.Studio\bin\Debug\net10.0-windows\Logs\`.
 
@@ -101,10 +102,28 @@ Profiles and recent files are shared with the WinForms app (`%APPDATA%\VecTool\`
 
 ### Exclusion Rules
 
-VecTool respects standard git ignore files.
+What an export skips is the union of four layers (every Studio action uses them: all exports, LLM Handoff Pack, LLM Project Overview and the watched-folder scan):
 
-- **.gitignore**: Standard git rules.
-- **.vtignore**: VecTool-specific overrides. Place this in your project root to exclude files from AI export BUT keep them in git (e.g., large documentation, assets).
+1. **Global**: `excludedFiles` / `excludedFolders` in `App.config`. Only cross-language entries (`.git`, `.idea`, `.vs`, `Logs`, `*.log`, ...). Not editable in the UI yet.
+2. **Language presets**: files in `%APPDATA%\VecTool\presets\<name>.json`, seeded on start from the built-ins (`dotnet`, `kotlin`, `flutter`, `node`, `python`; an existing file is never overwritten). A profile ticks zero or more. The Settings tab suggests presets from marker files in the project folders (e.g. `*.csproj` suggests `dotnet`) but never ticks them for you. Presets are plain JSON (`version`, `excludedFiles`, `excludedFolders`, `markers`): edit them or add your own; the next export reads the file again.
+3. **Profile extras**: the extra folders and files typed in the Settings tab. An extra that a higher layer already has is marked "already in ..." in the preview and dropped on Save.
+4. **Project files** (in each selected folder):
+   - **.gitignore**: Standard git rules.
+   - **.vtignore**: VecTool-specific overrides, same syntax. Place this in your project root to exclude files from AI export BUT keep them in git (e.g., large documentation, assets).
+
+   A `!` line only negates lines inside these two files; it cannot bring back an entry of layers 1-3 (untick the preset or edit the preset file instead).
+
+**Repomix differences:** the lists and simple `.vtignore` lines are passed to Repomix as `--ignore` globs (Repomix reads `.gitignore` itself). Skipped, with a line in the log: `*.` (files without extension), patterns containing a comma, and in `.vtignore` negations (`!`), comments and blank lines. Only the selected folder's own `.vtignore` is read (for the handoff pack and overview: the git root). Matching can differ in case from the Markdown export. A very long `--ignore` list (more than 6000 characters) is logged as a warning; Windows limits a command line to 8191 characters.
+
+**One-time migration:** the first start of this version rewrites `vectorStoreFolders.json`: entries a profile had copied from the global list are removed (the global list now applies to everyone), your own entries stay as extras, and the old file is kept as `vectorStoreFolders.json.bak-<date>-<time>`. A profile that was created before a newer global entry existed now excludes that entry too (e.g. `*.log`). A new profile starts empty: tick a preset for your language.
+
+### Include filter and test solution
+
+**Include filter** (Settings tab, "Included files", one file-name pattern per line, e.g. `*.cs`, `README.md`): empty means every file, as before. With entries, a file is exported only if it is not excluded **and** its name matches at least one pattern (exclusions win). It applies to Convert to MD, the Markdown half of Git Changes, File Size Summary, Repomix, Repomix Lean and Project Overview. It does not apply to the changes file of Git Changes, the LLM Handoff Pack (which has its own include list) or the watched-folder scan. Patterns match the file name only (no paths), case-insensitively; `*.` means files without an extension.
+
+**Repomix limits:** the list is passed as `--include "**/<pattern>"`. Repomix matches case-sensitively, so `readme.md` does not find `README.md` there (the Markdown export does). Patterns Repomix cannot express are skipped with a warning and a log line: trailing `.`, `,`, `"`, `/`, `\`, `[` and a leading `!`. If none is usable, Repomix exports every file that is not ignored.
+
+**Test solution:** Run Tests finds `*.sln` and `*.slnx` in the selected folders, their repository root and every folder above them. With exactly one hit it runs it; with none or several it opens a file picker, and the picked file is stored in the profile and used without asking while it exists. The Settings tab shows it ("Test solution") and **Clear** forgets it at once.
 
 ### File Markers
 

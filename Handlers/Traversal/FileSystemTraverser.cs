@@ -328,7 +328,7 @@
 
                     // Exclude .gitignore and .vtignore files themselves
                     if (fileName.Equals(".gitignore", StringComparison.OrdinalIgnoreCase) ||
-                        fileName.Equals(".vtignore", StringComparison.OrdinalIgnoreCase))
+                        fileName.Equals(VtIgnore.FileName, StringComparison.OrdinalIgnoreCase))
                     {
                         logger.LogTrace($"Skipping ignore file: {f}");
                         continue;

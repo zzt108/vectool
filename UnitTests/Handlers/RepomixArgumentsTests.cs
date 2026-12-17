@@ -19,6 +19,28 @@ namespace UnitTests.Handlers
         }
 
         [Test]
+        public void IncludeGlobs_AreQuotedAndCommaJoined()
+        {
+            var args = RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), null, ["**/*.cs", "**/README.md"]);
+
+            args.ShouldBe("--style xml --include \"**/*.cs,**/README.md\" --output \"C:/out/pack.xml\" \"C:/src/proj\"");
+        }
+
+        [Test]
+        public void IncludeAndIgnoreGlobs_AppearTogether()
+        {
+            var args = RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), ["**/obj/**"], ["**/*.cs"]);
+
+            args.ShouldBe("--style xml --ignore \"**/obj/**\" --include \"**/*.cs\" --output \"C:/out/pack.xml\" \"C:/src/proj\"");
+        }
+
+        [Test]
+        public void NoIncludeGlobs_NoIncludeArgument()
+        {
+            RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), null, []).ShouldNotContain("--include ");
+        }
+
+        [Test]
         public void Lean_AddsCompressionFlags()
         {
             var args = RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", RepomixOptions.Lean);
@@ -51,6 +73,20 @@ namespace UnitTests.Handlers
 
             RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", all)
                 .ShouldNotContain("--no-security-check");
+        }
+
+        [Test]
+        public void NoGlobs_AddNoIgnoreArgument()
+        {
+            RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), [])
+                .ShouldNotContain("--ignore");
+        }
+
+        [Test]
+        public void TwoGlobs_AreJoinedIntoOneIgnoreArgument()
+        {
+            RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), ["**/obj/**", "**/*.log"])
+                .ShouldContain("--ignore \"**/obj/**,**/*.log\"");
         }
 
         [Test]

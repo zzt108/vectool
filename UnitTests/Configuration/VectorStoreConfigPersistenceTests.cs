@@ -82,6 +82,121 @@ namespace UnitTests.Configuration
             clone.WatchedFolders.ShouldNotBeSameAs(config.WatchedFolders);
         }
 
+        // ---- Profile.Presets / SchemaVersion
+
+        [TestCase("""{ "A": { "FolderPaths": [] } }""")]
+        [TestCase("""{ "A": { "Presets": null } }""")]
+        public void PresetsAndSchemaVersion_MissingInJson_EmptyPresetsAndVersion1(string json)
+        {
+            Directory.CreateDirectory(_tempBase);
+            var path = Path.Combine(_tempBase, "stores.json");
+            File.WriteAllText(path, json);
+
+            var loaded = VectorStoreConfig.LoadAll(path)["A"];
+
+            loaded.Presets.ShouldBeEmpty();
+            loaded.SchemaVersion.ShouldBe(1);
+        }
+
+        [Test]
+        public void PresetsAndSchemaVersion_RoundTrip_KeepsBoth()
+        {
+            var path = Path.Combine(_tempBase, "stores.json");
+            var configs = new Dictionary<string, VectorStoreConfig>
+            {
+                ["A"] = new VectorStoreConfig { Presets = new List<string> { "dotnet", "node" }, SchemaVersion = 2 },
+            };
+
+            VectorStoreConfig.SaveAllOrThrow(configs, path);
+
+            var loaded = VectorStoreConfig.LoadAll(path)["A"];
+            loaded.Presets.ShouldBe(new[] { "dotnet", "node" });
+            loaded.SchemaVersion.ShouldBe(2);
+        }
+
+        [Test]
+        public void PresetsAndSchemaVersion_Clone_CopiesBothIntoAnotherList()
+        {
+            var config = new VectorStoreConfig { Presets = new List<string> { "dotnet" }, SchemaVersion = 2 };
+
+            var clone = config.Clone();
+
+            clone.Presets.ShouldBe(new[] { "dotnet" });
+            clone.Presets.ShouldNotBeSameAs(config.Presets);
+            clone.SchemaVersion.ShouldBe(2);
+        }
+
+        [Test]
+        public void CreateEmptyProfile_NoExtrasNoPresets_SchemaVersion2()
+        {
+            var profile = VectorStoreConfig.CreateEmptyProfile();
+
+            profile.ExcludedFiles.ShouldBeEmpty();
+            profile.ExcludedFolders.ShouldBeEmpty();
+            profile.Presets.ShouldBeEmpty();
+            profile.SchemaVersion.ShouldBe(2);
+        }
+
+        // ---- Profile.IncludedFiles / TestSolution (S3b)
+
+        private VectorStoreConfig LoadFromJson(string profileJson)
+        {
+            var path = Path.Combine(_tempBase, "stores.json");
+            Directory.CreateDirectory(_tempBase);
+            File.WriteAllText(path, "{ \"A\": " + profileJson + " }");
+            return VectorStoreConfig.LoadAll(path)["A"];
+        }
+
+        [Test]
+        public void IncludeAndTestSolution_FieldsMissing_DefaultToEmptyAndNull()
+        {
+            var profile = LoadFromJson("{ \"FolderPaths\": [] }");
+
+            profile.IncludedFiles.ShouldBeEmpty();
+            profile.TestSolution.ShouldBeNull();
+        }
+
+        [Test]
+        public void IncludeAndTestSolution_ExplicitNulls_AreSafe()
+        {
+            var profile = LoadFromJson("{ \"IncludedFiles\": null, \"TestSolution\": null }");
+
+            profile.IncludedFiles.ShouldBeEmpty();
+            profile.TestSolution.ShouldBeNull();
+        }
+
+        [Test]
+        public void IncludeAndTestSolution_Filled_RoundTrips()
+        {
+            var path = Path.Combine(_tempBase, "stores.json");
+            var configs = new Dictionary<string, VectorStoreConfig>
+            {
+                ["A"] = new VectorStoreConfig
+                {
+                    IncludedFiles = new List<string> { "*.cs", "README.md" },
+                    TestSolution = @"C:\r\a.slnx",
+                },
+            };
+
+            VectorStoreConfig.SaveAllOrThrow(configs, path);
+
+            var loaded = VectorStoreConfig.LoadAll(path)["A"];
+            loaded.IncludedFiles.ShouldBe(new[] { "*.cs", "README.md" });
+            loaded.TestSolution.ShouldBe(@"C:\r\a.slnx");
+        }
+
+        [Test]
+        public void Clone_CopiesIncludeListAndTestSolution()
+        {
+            var original = new VectorStoreConfig { IncludedFiles = new List<string> { "*.cs" }, TestSolution = @"C:\r\b.sln" };
+
+            var clone = original.Clone();
+            original.IncludedFiles.Add("*.md");
+
+            clone.IncludedFiles.ShouldBe(new[] { "*.cs" });
+            clone.TestSolution.ShouldBe(@"C:\r\b.sln");
+        }
+
         [Test]
         public void ResolveConfigPath_Precedence_ExplicitThenConfiguredThenDefault()
         {

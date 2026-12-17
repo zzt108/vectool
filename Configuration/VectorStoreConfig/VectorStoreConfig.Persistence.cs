@@ -25,6 +25,11 @@ namespace VecTool.Configuration
         }
 
         /// <summary>
+        /// A new profile: no extras, no presets, current schema (the global list applies through the effective lists).
+        /// </summary>
+        public static VectorStoreConfig CreateEmptyProfile() => new() { SchemaVersion = 2 };
+
+        /// <summary>
         /// Load excluded files from app.config.
         /// </summary>
         public void LoadExcludedFilesConfig()

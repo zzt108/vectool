@@ -1,0 +1,1 @@
+{ "version": 1, "excludedFiles": [], "excludedFolders": [".gradle", "build", ".kotlin"], "markers": ["build.gradle.kts", "build.gradle", "settings.gradle.kts"] }

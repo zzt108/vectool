@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using VecTool.Handlers;
 using VecTool.Studio.ViewModels.RecentFiles;
+using VecTool.Studio.ViewModels.Settings;
 using VecTool.Studio.ViewModels.Seams;
 
 namespace VecTool.Studio.ViewModels;
@@ -19,6 +20,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ShellState shellState,
         ActionsViewModel actions,
         RecentFilesViewModel recentFiles,
+        ExclusionSettingsViewModel settings,
         IDialogService dialogs,
         IAppShell shell,
         ILogger<MainWindowViewModel> logger)
@@ -27,6 +29,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ShellState = shellState;
         Actions = actions;
         RecentFiles = recentFiles;
+        Settings = settings;
         _dialogs = dialogs;
         _shell = shell;
         _logger = logger;
@@ -41,6 +44,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ActionsViewModel Actions { get; }
 
     public RecentFilesViewModel RecentFiles { get; }
+
+    public ExclusionSettingsViewModel Settings { get; }
 
     public string WindowTitle =>
         string.IsNullOrEmpty(Folders.SelectedProfile)

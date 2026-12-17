@@ -61,6 +61,10 @@
         <views:RecentFilesView DataContext="{Binding RecentFiles}" />
       </TabItem>
 
+      <TabItem Header="Settings">
+        <views:ExclusionSettingsView DataContext="{Binding Settings}" />
+      </TabItem>
+
       <TabItem Header="Main">
         <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto,*" ColumnDefinitions="*" DataContext="{Binding Folders}" x:DataType="vm:FolderProfileViewModel">
           <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">

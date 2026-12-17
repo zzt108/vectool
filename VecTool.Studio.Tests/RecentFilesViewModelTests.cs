@@ -84,7 +84,7 @@ public class RecentFilesViewModelTests
         store.CreateDefault().Returns(_ => new VectorStoreConfig());
         var last = Substitute.For<ILastSelectionService>();
         last.GetLastSelectedVectorStore().Returns("Beta");
-        _folders = new FolderProfileViewModel(store, last, _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        _folders = new FolderProfileViewModel(store, TestExclusions.Real(), last, _dialogs, NullLogger<FolderProfileViewModel>.Instance);
         _watched = new WatchedFolderService(_watcher, _files, _manager, new RecentFilesConfig(200, 30, "unused"),
             new WatchedFileFilter(null), TimeProvider.System, _folders, NullLogger<WatchedFolderService>.Instance);
         return new RecentFilesViewModel(_manager, _folders, _files, _shell, _dialogs, _dispatcher, _background, _state, _watched, _time,

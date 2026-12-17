@@ -39,8 +39,42 @@ public class ActionRunnerTests
         {
             _config.FolderPaths = new List<string>();
         }
-        _folders = new FolderProfileViewModel(_store, Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        _folders = new FolderProfileViewModel(_store, TestExclusions.Real(), Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
         return new ActionRunner(_folders, _state, _dialogs, NullLogger<ActionRunner>.Instance);
+    }
+
+    [Test]
+    public async Task ActionRunner_ReportsTheWarningsOfTheResolveTheExportUsed_WithOneResolve()
+    {
+        var effective = Substitute.For<IEffectiveExclusions>();
+        effective.Resolve(Arg.Any<VectorStoreConfig>()).Returns(
+            new EffectiveExclusionSet([], [], ["first resolve"]),
+            new EffectiveExclusionSet([], [], ["a later resolve"]));
+        effective.ApplyTo(Arg.Any<VectorStoreConfig>(), Arg.Any<EffectiveExclusionSet>()).Returns(ci => ci.Arg<VectorStoreConfig>());
+        _folders = new FolderProfileViewModel(_store, effective, Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        var runner = new ActionRunner(_folders, _state, _dialogs, NullLogger<ActionRunner>.Instance);
+        effective.ClearReceivedCalls();
+
+        await runner.RunAsync("X", true, () => { _ = _folders.EffectiveConfig; return Task.CompletedTask; });
+
+        _state.StatusText.ShouldBe("Exclusion warnings: first resolve");
+        effective.Received(1).Resolve(Arg.Any<VectorStoreConfig>());
+    }
+
+    [Test]
+    public async Task ActionRunner_ActionThatReadsNoEffectiveConfig_ReportsNoStaleWarnings()
+    {
+        var effective = Substitute.For<IEffectiveExclusions>();
+        effective.Resolve(Arg.Any<VectorStoreConfig>()).Returns(new EffectiveExclusionSet([], [], ["old"]));
+        effective.ApplyTo(Arg.Any<VectorStoreConfig>(), Arg.Any<EffectiveExclusionSet>()).Returns(ci => ci.Arg<VectorStoreConfig>());
+        _folders = new FolderProfileViewModel(_store, effective, Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        var runner = new ActionRunner(_folders, _state, _dialogs, NullLogger<ActionRunner>.Instance);
+        _ = _folders.EffectiveConfig;
+        _state.StatusText = "before";
+
+        await runner.RunAsync("X", true, () => Task.CompletedTask);
+
+        _state.StatusText.ShouldBe("before");
     }
 
     [Test]

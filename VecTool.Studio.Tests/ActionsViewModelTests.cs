@@ -43,13 +43,20 @@ public class ActionsViewModelTests
     }
 
     // The folder ViewModel reads the selected profile in its constructor: set the config first.
+    private ActionsViewModel Create(out FolderProfileViewModel folders)
+    {
+        folders = new FolderProfileViewModel(_store, TestExclusions.Identity(), Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        var runner = new ActionRunner(folders, _state, _dialogs, NullLogger<ActionRunner>.Instance);
+        return new ActionsViewModel(runner, folders, _state, _dialogs, _factory, _paths, _solutions);
+    }
+
     private ActionsViewModel Create(bool withFolders = true)
     {
         if (!withFolders)
         {
             _config.FolderPaths = new List<string>();
         }
-        var folders = new FolderProfileViewModel(_store, Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
+        var folders = new FolderProfileViewModel(_store, TestExclusions.Identity(), Substitute.For<ILastSelectionService>(), _dialogs, NullLogger<FolderProfileViewModel>.Instance);
         var runner = new ActionRunner(folders, _state, _dialogs, NullLogger<ActionRunner>.Instance);
         return new ActionsViewModel(runner, folders, _state, _dialogs, _factory, _paths, _solutions);
     }
@@ -228,15 +235,111 @@ public class ActionsViewModelTests
     }
 
     [Test]
-    public async Task RunTests_NoSolution_ShowsError()
+    public async Task RunTests_NoSolution_PickerStartsInFirstFolder()
     {
         _solutions.Find(_config).Returns(Array.Empty<string>());
+        _dialogs.PickOpenFileAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<FileFilter>>()).Returns((string?)null);
         var vm = Create();
 
         await vm.RunTestsCommand.ExecuteAsync(null);
 
-        await _dialogs.Received(1).ShowMessageAsync("Solution Not Found", "Could not find the solution file.", MessageType.Error);
+        await _dialogs.Received(1).PickOpenFileAsync("Select Solution File", @"C:\r\x.sln", Arg.Any<IReadOnlyList<FileFilter>>());
+        await _dialogs.DidNotReceive().ShowMessageAsync("Solution Not Found", Arg.Any<string>(), Arg.Any<MessageType>());
         _factory.DidNotReceive().CreateTestRunner(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<VectorStoreConfig>());
+    }
+
+    [Test]
+    public async Task RunTests_PickedFile_IsStoredInTheProfile()
+    {
+        _solutions.Find(_config).Returns(new[] { @"C:\r\a.sln", @"C:\r\b.sln" });
+        _dialogs.PickOpenFileAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<FileFilter>>()).Returns(@"C:\r\b.sln");
+        PickSaveReturns(@"D:\out\t.md");
+        SetUpTestRunner();
+        var vm = Create();
+
+        await vm.RunTestsCommand.ExecuteAsync(null);
+
+        _config.TestSolution.ShouldBe(@"C:\r\b.sln");
+        _store.Received(1).SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task RunTests_OneSolution_NothingStored()
+    {
+        _solutions.Find(_config).Returns(new[] { @"C:\r\a.sln" });
+        PickSaveReturns(@"D:\out\t.md");
+        SetUpTestRunner();
+        var vm = Create();
+
+        await vm.RunTestsCommand.ExecuteAsync(null);
+
+        _config.TestSolution.ShouldBeNull();
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task RunTests_PickerCancel_NothingStored()
+    {
+        _solutions.Find(_config).Returns(new[] { @"C:\r\a.sln", @"C:\r\b.sln" });
+        _dialogs.PickOpenFileAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<FileFilter>>()).Returns((string?)null);
+        var vm = Create();
+
+        await vm.RunTestsCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).PickOpenFileAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<FileFilter>>());
+        await _dialogs.DidNotReceive().ShowMessageAsync(Arg.Any<string>(), Arg.Any<string>(), MessageType.Error);
+        _config.TestSolution.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task RunTests_RememberedSolutionExists_RunsItWithoutPicker()
+    {
+        _config.TestSolution = @"C:\r\b.sln";
+        _solutions.Exists(@"C:\r\b.sln").Returns(true);
+        PickSaveReturns(@"D:\out\t.md");
+        SetUpTestRunner();
+        var vm = Create();
+
+        await vm.RunTestsCommand.ExecuteAsync(null);
+
+        _factory.Received(1).CreateTestRunner(@"C:\r\b.sln", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<VectorStoreConfig>());
+        await _dialogs.DidNotReceive().PickOpenFileAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<FileFilter>>());
+    }
+
+    [TestCase(@"C:\r\gone.sln")]
+    [TestCase(" ")]
+    public async Task RunTests_RememberedSolutionMissingOrBlank_FallsBackToDiscovery(string remembered)
+    {
+        _config.TestSolution = remembered;
+        _solutions.Find(Arg.Any<VectorStoreConfig>()).Returns(new[] { @"C:\r\a.sln" });
+        PickSaveReturns(@"D:\out\t.md");
+        SetUpTestRunner();
+        var vm = Create();
+
+        await vm.RunTestsCommand.ExecuteAsync(null);
+
+        _factory.Received(1).CreateTestRunner(@"C:\r\a.sln", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<VectorStoreConfig>());
+    }
+
+    [Test]
+    public async Task RunTests_ProfileSwitchedDuringPick_StoresInTheStartProfile()
+    {
+        var other = new VectorStoreConfig { FolderPaths = new List<string> { @"C:\o" } };
+        _store.LoadAll().Returns(new Dictionary<string, VectorStoreConfig> { ["p"] = _config, ["q"] = other });
+        _solutions.Find(Arg.Any<VectorStoreConfig>()).Returns(new[] { @"C:\r\a.sln", @"C:\r\b.sln" });
+        var vm = Create(out var folders);
+        _dialogs.PickOpenFileAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<FileFilter>>()).Returns(_ =>
+        {
+            folders.SelectedProfile = "q";
+            return @"C:\r\b.sln";
+        });
+        PickSaveReturns(@"D:\out\t.md");
+        SetUpTestRunner();
+
+        await vm.RunTestsCommand.ExecuteAsync(null);
+
+        _config.TestSolution.ShouldBe(@"C:\r\b.sln");
+        other.TestSolution.ShouldBeNull();
     }
 
     [Test]
@@ -376,8 +479,8 @@ public class ActionsViewModelTests
         var service = Substitute.For<IHandoffPackService>();
         service.ResolveRepoRootAsync(Arg.Any<string>()).Returns(repoRoot);
         service.FindActiveFeatureFolder(Arg.Any<string>()).Returns(@"C:\r\.doc\f");
-        service.BuildAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>()).Returns(new RepomixResult(@"D:\out\h.xml", 10));
-        service.BuildOverviewAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(new RepomixResult(@"D:\out\o.xml", 10));
+        service.BuildAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<VectorStoreConfig>()).Returns(new RepomixResult(@"D:\out\h.xml", 10));
+        service.BuildOverviewAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<VectorStoreConfig>()).Returns(new RepomixResult(@"D:\out\o.xml", 10));
         _factory.CreateHandoffPackService(Arg.Any<string>()).Returns(service);
         _paths.GetBranchNameAsync(Arg.Any<VectorStoreConfig>()).Returns(branch);
         return service;
@@ -404,7 +507,7 @@ public class ActionsViewModelTests
 
         await vm.LlmHandoffPackCommand.ExecuteAsync(null);
 
-        await service.DidNotReceive().BuildAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>());
+        await service.DidNotReceive().BuildAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<VectorStoreConfig>());
     }
 
     [TestCase("master")]
@@ -444,7 +547,7 @@ public class ActionsViewModelTests
 
         await vm.LlmHandoffPackCommand.ExecuteAsync(null);
 
-        await service.Received(1).BuildAsync(@"C:\r", @"C:\r\.doc\f", @"D:\out\h.xml");
+        await service.Received(1).BuildAsync(@"C:\r", @"C:\r\.doc\f", @"D:\out\h.xml", Arg.Any<VectorStoreConfig>());
         await _dialogs.Received(1).ShowMessageAsync("Success", Arg.Is<string>(m => m.EndsWith("Check the pack for secrets before uploading it.")), MessageType.Information);
         await _paths.Received().SuggestAsync("p", _config, RecentFileType.Repomix_Xml, "_handoff");
     }
@@ -459,7 +562,7 @@ public class ActionsViewModelTests
         await vm.LlmProjectOverviewCommand.ExecuteAsync(null);
 
         await _paths.Received(1).SuggestAsync("p", _config, RecentFileType.Repomix_Xml, "_overview");
-        await service.Received(1).BuildOverviewAsync(@"C:\r", @"D:\out\o.xml");
+        await service.Received(1).BuildOverviewAsync(@"C:\r", @"D:\out\o.xml", Arg.Any<VectorStoreConfig>());
         await _dialogs.Received(1).ShowMessageAsync("Success", Arg.Is<string>(m => m.Contains(@"D:\out\o.xml")), MessageType.Information);
     }
 

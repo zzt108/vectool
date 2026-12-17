@@ -15,6 +15,7 @@ namespace VecTool.Studio.ViewModels;
 public sealed partial class FolderProfileViewModel : ObservableObject
 {
     private readonly IProfileStore _store;
+    private readonly IEffectiveExclusions _effective;
     private readonly ILastSelectionService _lastSelection;
     private readonly IDialogService _dialogs;
     private readonly ILogger<FolderProfileViewModel> _logger;
@@ -24,11 +25,13 @@ public sealed partial class FolderProfileViewModel : ObservableObject
 
     public FolderProfileViewModel(
         IProfileStore store,
+        IEffectiveExclusions effective,
         ILastSelectionService lastSelection,
         IDialogService dialogs,
         ILogger<FolderProfileViewModel> logger)
     {
         _store = store;
+        _effective = effective;
         _lastSelection = lastSelection;
         _dialogs = dialogs;
         _logger = logger;
@@ -66,11 +69,107 @@ public sealed partial class FolderProfileViewModel : ObservableObject
     /// <summary>Raised after every successful save.</summary>
     public event EventHandler? ProfilesChanged;
 
-    /// <summary>The selected profile's config, else a default one.</summary>
+    /// <summary>
+    /// The selected profile's raw config (its own extras only), else a default one. For folder paths and editing only:
+    /// exports use <see cref="EffectiveConfig"/> (a source-scan test guards <c>ActionsViewModel</c> and <c>ActionRunner</c>).
+    /// </summary>
     public VectorStoreConfig CurrentConfig =>
         SelectedProfile is not null && _all.TryGetValue(SelectedProfile, out var cfg)
             ? cfg
             : _store.CreateDefault();
+
+    /// <summary>The selected profile's config with global, preset and extra exclusions merged: what every export uses.</summary>
+    public VectorStoreConfig EffectiveConfig
+    {
+        get
+        {
+            var profile = CurrentConfig;
+            var set = _effective.Resolve(profile);
+            LastResolveWarnings = set.Warnings;
+            return _effective.ApplyTo(profile, set);
+        }
+    }
+
+    /// <summary>
+    /// Warnings (missing or broken presets) of the resolve behind the most recent <see cref="EffectiveConfig"/> read,
+    /// so an export reports what it actually used. Reset with <see cref="ClearResolveWarnings"/> before an action.
+    /// </summary>
+    public IReadOnlyList<string> LastResolveWarnings { get; private set; } = [];
+
+    public void ClearResolveWarnings() => LastResolveWarnings = [];
+
+    /// <summary>Effective excluded folder patterns (global, presets, extras) of all profiles together.</summary>
+    public IReadOnlyList<string> EffectiveExcludedFoldersOfAllProfiles() =>
+        _all.Values
+            .SelectMany(c => _effective.Resolve(c).Folders.Select(e => e.Pattern))
+            .ToList();
+
+    /// <summary>
+    /// Replaces the exclusion settings of a profile and saves; on failure the old values come back.
+    /// </summary>
+    public async Task<bool> UpdateExclusionsAsync(
+        string profile,
+        IReadOnlyList<string> presets,
+        IReadOnlyList<string> files,
+        IReadOnlyList<string> folders,
+        IReadOnlyList<string>? includedFiles = null)
+    {
+        if (!_all.TryGetValue(profile, out var config))
+        {
+            return false;
+        }
+
+        var (oldPresets, oldFiles, oldFolders, oldIncluded) =
+            (config.Presets, config.ExcludedFiles, config.ExcludedFolders, config.IncludedFiles);
+        config.Presets = presets.ToList();
+        config.ExcludedFiles = files.ToList();
+        config.ExcludedFolders = folders.ToList();
+        if (includedFiles is not null)
+        {
+            config.IncludedFiles = includedFiles.ToList();
+        }
+
+        var saved = await TrySaveAsync(
+            () =>
+            {
+                config.Presets = oldPresets;
+                config.ExcludedFiles = oldFiles;
+                config.ExcludedFolders = oldFolders;
+                config.IncludedFiles = oldIncluded;
+            },
+            "Could not save the exclusion settings");
+        if (saved)
+        {
+            OnPropertyChanged(nameof(CurrentConfig));
+            OnPropertyChanged(nameof(EffectiveConfig));
+        }
+
+        return saved;
+    }
+
+    /// <summary>
+    /// Stores (or clears, with null) the solution Run Tests uses for a profile and saves; on failure the old value comes back.
+    /// Returns false for a profile that no longer exists.
+    /// </summary>
+    public async Task<bool> UpdateTestSolutionAsync(string profile, string? path)
+    {
+        if (!_all.TryGetValue(profile, out var config))
+        {
+            return false;
+        }
+
+        var old = config.TestSolution;
+        config.TestSolution = path;
+
+        var saved = await TrySaveAsync(() => config.TestSolution = old, "Could not save the test solution");
+        if (saved)
+        {
+            OnPropertyChanged(nameof(CurrentConfig));
+            OnPropertyChanged(nameof(EffectiveConfig));
+        }
+
+        return saved;
+    }
 
     private void Load()
     {
@@ -102,6 +201,7 @@ public sealed partial class FolderProfileViewModel : ObservableObject
     partial void OnSelectedProfileChanged(string? value)
     {
         OnPropertyChanged(nameof(CurrentConfig));
+        OnPropertyChanged(nameof(EffectiveConfig));
         ApplySelection(value, remember: !_loading);
     }
 

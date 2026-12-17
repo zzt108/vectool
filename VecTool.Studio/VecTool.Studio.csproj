@@ -33,5 +33,6 @@
     <None Update="NLog.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <Content Include="Presets\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
