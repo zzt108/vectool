@@ -15,6 +15,9 @@ namespace SpecCatalog
         private List<string> _files = [];
         private List<string> _vtIgnore = [];
         private RepomixIgnoreResult? _result;
+        private RepomixIncludeResult? _include;
+        private List<string> _includePatterns = [];
+        private RepomixOptions? _passedOptions;
 
         [Given("the Repomix excluded {word} is {}")]
         public void GivenExcluded(string kind, TextArg pattern) =>
@@ -56,6 +59,7 @@ namespace SpecCatalog
             runner.RunRepomixAsync(default!, default!, default, default, default).ReturnsForAnyArgs(ci =>
             {
                 _passed = ci.ArgAt<VectorStoreConfig?>(2);
+                _passedOptions = ci.ArgAt<RepomixOptions?>(3);
                 return Task.FromResult<RepomixResult?>(null);
             });
             return new HandoffPackBuilder(runner, git, Substitute.For<IUserInterface>(), Path.Combine(ctx.Root, "none.md"));
@@ -82,6 +86,46 @@ namespace SpecCatalog
 
         [Then("the Repomix globs are {}")]
         public void ThenGlobs(TextArg expected) => string.Join(",", _result!.Globs).ShouldBe(expected.Value ?? "");
+
+        // Patterns are separated by '|' because a pattern may itself contain a comma.
+        [Given("the profile include patterns are {}")]
+        public void GivenIncludePatterns(TextArg patterns) =>
+            _includePatterns = (patterns.Value ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
+
+        [When("the Repomix include globs are built")]
+        public void WhenIncludeBuilt() =>
+            _include = RepomixHandler.BuildIncludeGlobs(new VectorStoreConfig { IncludedFiles = _includePatterns }, new RepomixOptions());
+
+        [Then("the Repomix include globs are {}")]
+        public void ThenIncludeGlobs(TextArg expected) =>
+            string.Join(",", _include!.Globs).ShouldBe(expected.Value ?? "");
+
+        [Then("the Repomix arguments contain {}")]
+        public void ThenArgsContain(TextArg text) =>
+            RepomixHandler.BuildRepomixArguments(@"C:\t", @"C:\o.xml", "repomix", new RepomixOptions(), null, _include!.Globs)
+                .ShouldContain(text.Value!);
+
+        [Then("the Repomix arguments have no --include")]
+        public void ThenArgsNoInclude() =>
+            RepomixHandler.BuildRepomixArguments(@"C:\t", @"C:\o.xml", "repomix", new RepomixOptions(), null, _include!.Globs)
+                .ShouldNotContain("--include");
+
+        [Then("the Repomix include warning lists {int} skipped patterns")]
+        public void ThenIncludeWarning(int count) => _include!.Skipped.Count.ShouldBe(count);
+
+        // "[NL]" in a cell stands for a line break (Gherkin turns "\n" into a real one, which no step phrase matches), so a multi-line warning fits in one table cell.
+        [Then("the Repomix include warning says {}")]
+        public void ThenIncludeWarningSays(TextArg expected) =>
+            RepomixHandler.IncludeWarning(_include!)
+                .ShouldBe(expected.Value?.Replace("[NL]", "\n"));
+
+        [Then("the include globs for the handoff options are {}")]
+        public void ThenHandoffIncludeGlobs(TextArg expected) =>
+            string.Join(",", RepomixHandler.BuildIncludeGlobs(_passed, _passedOptions!).Globs).ShouldBe(expected.Value ?? "");
+
+        [Then("the include globs for the overview options are {}")]
+        public void ThenOverviewIncludeGlobs(TextArg expected) =>
+            string.Join(",", RepomixHandler.BuildIncludeGlobs(_passed, _passedOptions ?? new RepomixOptions()).Globs).ShouldBe(expected.Value ?? "");
 
         [Then("the Repomix skipped entries are {}")]
         public void ThenSkipped(TextArg text)

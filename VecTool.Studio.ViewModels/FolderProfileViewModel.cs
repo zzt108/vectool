@@ -111,17 +111,23 @@ public sealed partial class FolderProfileViewModel : ObservableObject
         string profile,
         IReadOnlyList<string> presets,
         IReadOnlyList<string> files,
-        IReadOnlyList<string> folders)
+        IReadOnlyList<string> folders,
+        IReadOnlyList<string>? includedFiles = null)
     {
         if (!_all.TryGetValue(profile, out var config))
         {
             return false;
         }
 
-        var (oldPresets, oldFiles, oldFolders) = (config.Presets, config.ExcludedFiles, config.ExcludedFolders);
+        var (oldPresets, oldFiles, oldFolders, oldIncluded) =
+            (config.Presets, config.ExcludedFiles, config.ExcludedFolders, config.IncludedFiles);
         config.Presets = presets.ToList();
         config.ExcludedFiles = files.ToList();
         config.ExcludedFolders = folders.ToList();
+        if (includedFiles is not null)
+        {
+            config.IncludedFiles = includedFiles.ToList();
+        }
 
         var saved = await TrySaveAsync(
             () =>
@@ -129,8 +135,33 @@ public sealed partial class FolderProfileViewModel : ObservableObject
                 config.Presets = oldPresets;
                 config.ExcludedFiles = oldFiles;
                 config.ExcludedFolders = oldFolders;
+                config.IncludedFiles = oldIncluded;
             },
             "Could not save the exclusion settings");
+        if (saved)
+        {
+            OnPropertyChanged(nameof(CurrentConfig));
+            OnPropertyChanged(nameof(EffectiveConfig));
+        }
+
+        return saved;
+    }
+
+    /// <summary>
+    /// Stores (or clears, with null) the solution Run Tests uses for a profile and saves; on failure the old value comes back.
+    /// Returns false for a profile that no longer exists.
+    /// </summary>
+    public async Task<bool> UpdateTestSolutionAsync(string profile, string? path)
+    {
+        if (!_all.TryGetValue(profile, out var config))
+        {
+            return false;
+        }
+
+        var old = config.TestSolution;
+        config.TestSolution = path;
+
+        var saved = await TrySaveAsync(() => config.TestSolution = old, "Could not save the test solution");
         if (saved)
         {
             OnPropertyChanged(nameof(CurrentConfig));

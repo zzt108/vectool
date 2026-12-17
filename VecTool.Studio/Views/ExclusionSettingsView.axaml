@@ -41,6 +41,15 @@
         <TextBlock Text="Extra files (one per line, wildcards allowed)" FontWeight="Bold" Margin="0,8,0,0" />
         <TextBox Text="{Binding FilesText}" AcceptsReturn="True" MinHeight="90" />
 
+        <TextBlock Text="Included files (empty = all; one file-name pattern per line)" FontWeight="Bold" Margin="0,8,0,0" />
+        <TextBox Text="{Binding IncludedFilesText}" AcceptsReturn="True" MinHeight="60" />
+
+        <TextBlock Text="Test solution" FontWeight="Bold" Margin="0,8,0,0" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearTestSolutionCommand}" />
+          <TextBlock Text="{Binding TestSolutionDisplay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+        </DockPanel>
+
         <TextBlock Text="Project folders (.vtignore)" FontWeight="Bold" Margin="0,8,0,0" />
         <ItemsControl ItemsSource="{Binding ProjectFolders}">
           <ItemsControl.ItemTemplate>
@@ -61,6 +70,7 @@
     <!-- Right: what the exports will use. -->
     <DockPanel Grid.Row="1" Grid.Column="2">
       <TextBlock DockPanel.Dock="Top" Text="Effective exclusions" FontWeight="Bold" Margin="0,0,0,6" />
+      <TextBlock DockPanel.Dock="Top" Text="{Binding IncludeSummary}" Foreground="Silver" TextTrimming="CharacterEllipsis" Margin="0,0,0,6" />
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
         <TextBlock DockPanel.Dock="Right" Text="{Binding PreviewSummary}" Foreground="Silver" VerticalAlignment="Center" Margin="8,0,0,0" />
         <TextBox Classes="clearButton" Text="{Binding PreviewFilter}" Watermark="Filter by pattern, kind or source..." />

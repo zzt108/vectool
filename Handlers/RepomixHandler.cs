@@ -80,7 +80,15 @@ namespace VecTool.Handlers
 
                 // ✅ Step 2: Build repomix command arguments
                 var ignore = BuildIgnore(targetDirectory, vectorStoreConfig);
-                var args = BuildRepomixArguments(targetDirectory, outputPath, command, options ?? new RepomixOptions(), ignore);
+                var effectiveOptions = options ?? new RepomixOptions();
+                var include = BuildIncludeGlobs(vectorStoreConfig, effectiveOptions);
+                var includeWarning = IncludeWarning(include);
+                if (includeWarning is not null)
+                {
+                    userInterface.ShowMessage(includeWarning, "Repomix Include List", MessageType.Warning);
+                }
+
+                var args = BuildRepomixArguments(targetDirectory, outputPath, command, effectiveOptions, ignore, include.Globs);
                 logger.LogDebug($"Repomix args: {args}");
                 if (args.Length > MaxSafeArgumentLength)
                 {
@@ -306,7 +314,8 @@ namespace VecTool.Handlers
             string outputPath,
             string command,
             RepomixOptions options,
-            IReadOnlyList<string>? ignoreGlobs = null)
+            IReadOnlyList<string>? ignoreGlobs = null,
+            IReadOnlyList<string>? includeGlobs = null)
         {
             using var _ = logger.SetContext()
                 .Add("Command", command)
@@ -331,6 +340,11 @@ namespace VecTool.Handlers
             if (ignoreGlobs is { Count: > 0 })
             {
                 args += $"--ignore \"{string.Join(",", ignoreGlobs)}\" ";
+            }
+
+            if (includeGlobs is { Count: > 0 })
+            {
+                args += $"--include \"{string.Join(",", includeGlobs)}\" ";
             }
 
             // ✅ Output file - use forward slashes for cross-platform compatibility
@@ -363,6 +377,41 @@ namespace VecTool.Handlers
 
             logger.LogInformation($"Repomix --ignore: {result.Globs.Count} globs, {string.Join(",", result.Globs).Length} chars");
             return result.Globs;
+        }
+
+        /// <summary>
+        /// The warning shown when include patterns were skipped, or null when all were applied.
+        /// </summary>
+        internal static string? IncludeWarning(RepomixIncludeResult include)
+        {
+            if (include.Skipped.Count == 0)
+                return null;
+
+            var note = include.Globs.Count == 0
+                ? "\n\nNo pattern could be applied: Repomix exports every file that is not ignored."
+                : "";
+            return $"Include list not fully applied to Repomix:\n{string.Join("\n", include.Skipped)}{note}";
+        }
+
+        /// <summary>
+        /// Include globs of the profile's include list. Only when the options carry no include list of their own
+        /// (the handoff always sets one, so it never gets the profile list on top). Skipped patterns are logged.
+        /// </summary>
+        internal static RepomixIncludeResult BuildIncludeGlobs(VectorStoreConfig? config, RepomixOptions options)
+        {
+            if (options.Include is not null)
+            {
+                return new RepomixIncludeResult([], []);
+            }
+
+            var result = RepomixIncludeBuilder.Build(config?.IncludedFiles ?? []);
+            foreach (var skipped in result.Skipped)
+            {
+                logger.LogWarning($"Repomix include skipped: {skipped}");
+            }
+
+            logger.LogInformation($"Repomix --include: {result.Globs.Count} globs");
+            return result;
         }
 
         private static string Normalize(string path) => path.Replace("\\", "/");

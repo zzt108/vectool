@@ -77,6 +77,27 @@ Feature: Exclusions
       Then the Settings tab shows the warning "Preset 'kotlin' not found."
       And the Settings tab lists the preset "kotlin" as checked
 
+  Rule: Exclusions.IncludeFilter
+    A profile's include list limits the export to files whose name matches one of its patterns; an empty list includes every file. Exclusions win over the include list.
+
+    Scenario Outline: The include list decides which file names are exported
+      Given the include patterns are <include> and the exclude patterns are <exclude>
+      Then the file "<file>" is <verdict>
+
+      Examples:
+        | include                | exclude   | file       | verdict          |
+        | ""                     | ""        | a.cs       | exported         |
+        | ""                     | ""        | readme.md  | exported         |
+        | "*.cs"                 | ""        | a.cs       | exported         |
+        | "*.cs"                 | ""        | readme.md  | not exported     |
+        | "*.cs,README.md"       | ""        | readme.md  | exported         |
+        | "*.cs"                 | "*.g.cs"  | x.g.cs     | not exported     |
+        | "*.cs"                 | "*.g.cs"  | x.cs       | exported         |
+        | "*."                   | ""        | Makefile   | exported         |
+        | "*."                   | ""        | a.cs       | not exported     |
+        | " "                    | ""        | a.cs       | exported         |
+        | " *.cs "               | ""        | a.cs       | exported         |
+
   Rule: Exclusions.AllConsumersUseEffective
     Every export and the watched-folder scan use the effective lists, never the raw profile lists.
 
@@ -98,6 +119,13 @@ Feature: Exclusions
         | Repomix Lean        |
         | Handoff             |
         | Overview            |
+
+    Scenario: The include list limits the real Markdown export and file size summary
+      Given a temp folder with the files "a.cs,b.md,c.txt"
+      And the profile includes only "*.cs"
+      When Convert to Markdown and File size run over the temp folder
+      Then the Markdown export contains only the files "a.cs"
+      And the file size summary counts only the extension ".cs"
 
     Scenario: The watched-folder scan skips the preset folders
       Given a user preset "dotnet" with version 1 and folders "obj,bin"

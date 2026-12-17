@@ -87,6 +87,7 @@ public sealed partial class ExclusionSettingsViewModel : ObservableObject
         _delay = delay ?? Task.Delay;
 
         _folders.PropertyChanged += OnFoldersChanged;
+        _folders.ProfilesChanged += (_, _) => RefreshTestSolution();
         _folders.SelectedFolders.CollectionChanged += (_, _) => RefreshProjectFolders();
         _pending = Load(_folders.SelectedProfile);
     }
@@ -113,6 +114,46 @@ public sealed partial class ExclusionSettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _foldersText = string.Empty;
 
+    /// <summary>One file-name pattern per line; empty = every file is exported.</summary>
+    [ObservableProperty]
+    private string _includedFilesText = string.Empty;
+
+    /// <summary>"All files" or "Only: *.cs, *.md", from the include text as edited.</summary>
+    [ObservableProperty]
+    private string _includeSummary = IncludeSummaryAll;
+
+    private const string IncludeSummaryAll = "All files";
+
+    /// <summary>The profile's stored test solution, or null. Read-only here: only <see cref="ClearTestSolutionCommand"/> changes it.</summary>
+    public string? TestSolution => _loadedProfile is not null && _folders.AllProfiles.TryGetValue(_loadedProfile, out var config)
+        && !string.IsNullOrWhiteSpace(config.TestSolution)
+        ? config.TestSolution
+        : null;
+
+    /// <summary>The stored test solution or "(none)".</summary>
+    public string TestSolutionDisplay => TestSolution ?? "(none)";
+
+    /// <summary>Refreshes only the test solution row; pending exclusion edits stay pending.</summary>
+    private void RefreshTestSolution()
+    {
+        OnPropertyChanged(nameof(TestSolution));
+        OnPropertyChanged(nameof(TestSolutionDisplay));
+        ClearTestSolutionCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanClearTestSolution() => TestSolution is not null;
+
+    /// <summary>Forgets the stored test solution at once (not part of Save/Revert).</summary>
+    [RelayCommand(CanExecute = nameof(CanClearTestSolution))]
+    private async Task ClearTestSolutionAsync()
+    {
+        var profile = _loadedProfile;
+        if (profile is not null && await _folders.UpdateTestSolutionAsync(profile, null))
+        {
+            RefreshTestSolution();
+        }
+    }
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(RevertCommand))]
     private bool _isDirty;
@@ -130,6 +171,8 @@ public sealed partial class ExclusionSettingsViewModel : ObservableObject
     partial void OnFilesTextChanged(string value) => OnTextEdited();
 
     partial void OnFoldersTextChanged(string value) => OnTextEdited();
+
+    partial void OnIncludedFilesTextChanged(string value) => OnTextEdited();
 
     /// <summary>Test hook: completes when the last profile switch or preview recalculation is done.</summary>
     internal Task WhenIdleAsync() => _pending;
@@ -191,12 +234,14 @@ public sealed partial class ExclusionSettingsViewModel : ObservableObject
                 _loadedProfile = null;
                 FilesText = string.Empty;
                 FoldersText = string.Empty;
+                IncludedFilesText = string.Empty;
             }
             else
             {
                 FillPresets(config);
                 FilesText = string.Join(Environment.NewLine, config.ExcludedFiles);
                 FoldersText = string.Join(Environment.NewLine, config.ExcludedFolders);
+                IncludedFilesText = string.Join(Environment.NewLine, config.IncludedFiles);
             }
         }
         finally
@@ -206,6 +251,7 @@ public sealed partial class ExclusionSettingsViewModel : ObservableObject
 
         OnPropertyChanged(nameof(ProfileName));
         OnPropertyChanged(nameof(HasProfile));
+        RefreshTestSolution();
         RefreshProjectFolders();
         RecalculatePreview();
         RecomputeDirty();
@@ -325,6 +371,7 @@ public sealed partial class ExclusionSettingsViewModel : ObservableObject
         Presets = Presets.Where(p => p.IsChecked).Select(p => p.Name).ToList(),
         ExcludedFiles = Lines(FilesText),
         ExcludedFolders = Lines(FoldersText),
+        IncludedFiles = Lines(IncludedFilesText),
     };
 
     private void ApplyPreviewFilter()
@@ -349,6 +396,7 @@ public sealed partial class ExclusionSettingsViewModel : ObservableObject
         }
 
         var edit = EditCopy();
+        IncludeSummary = edit.IncludedFiles.Count == 0 ? IncludeSummaryAll : "Only: " + string.Join(", ", edit.IncludedFiles);
         var set = _effective.Resolve(edit);
         _previewRows = ExclusionPreviewBuilder.Build(set, edit);
         foreach (var warning in set.Warnings)
@@ -370,7 +418,8 @@ public sealed partial class ExclusionSettingsViewModel : ObservableObject
         var edit = EditCopy();
         IsDirty = !edit.Presets.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(saved.Presets)
             || !edit.ExcludedFiles.SequenceEqual(saved.ExcludedFiles)
-            || !edit.ExcludedFolders.SequenceEqual(saved.ExcludedFolders);
+            || !edit.ExcludedFolders.SequenceEqual(saved.ExcludedFolders)
+            || !edit.IncludedFiles.SequenceEqual(saved.IncludedFiles);
     }
 
     private bool CanSaveOrRevert() => IsDirty && HasProfile;
@@ -401,7 +450,8 @@ public sealed partial class ExclusionSettingsViewModel : ObservableObject
             profile,
             presets,
             set.Files.Where(e => e.Layer == ExclusionLayer.Profile).Select(e => e.Pattern).ToList(),
-            set.Folders.Where(e => e.Layer == ExclusionLayer.Profile).Select(e => e.Pattern).ToList());
+            set.Folders.Where(e => e.Layer == ExclusionLayer.Profile).Select(e => e.Pattern).ToList(),
+            edit.IncludedFiles);
     }
 
     [RelayCommand(CanExecute = nameof(CanSaveOrRevert))]

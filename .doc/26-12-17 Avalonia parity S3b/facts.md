@@ -29,6 +29,6 @@
 
 ## Decisions (user, 2026-12-17: "go with your recommendations")
 - S1 Run Tests: `.slnx` support + remembered solution per profile (new optional profile field). Per-profile test command (Gradle etc.) → backlog.
-- S2 Include filter = per-profile whitelist of file patterns (empty = everything, as today), profile level only (not in presets). Applies to MD export (also the MD half of Git Changes), File Size Summary, Repomix/Repomix Lean (`--include`) and Project Overview (added in the spec, spec review R11). Repomix command-line length risk noted.
+- S2 Include filter = per-profile whitelist of file patterns (empty = everything, as today), profile level only (not in presets). (Phase 1b R11: Project Overview was added by S3b; the changes file of Git Changes and DOCX/PDF are not covered.) Applies to MD export (also the MD half of Git Changes), File Size Summary, Repomix/Repomix Lean (`--include`) and Project Overview (added in the spec, spec review R11). Repomix command-line length risk noted.
 - S3 Per-project Repomix options: out of S3b, stays in the backlog.
 - S4 Branch: S3b starts from `feature/s3a-layered-exclusions` (stacked; S3a not yet on `master`), user 2026-12-17.

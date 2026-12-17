@@ -43,7 +43,16 @@
 
             try
             {
-                return config.IsFileExcluded(fileName);
+                if (config.IsFileExcluded(fileName))
+                    return true;
+
+                if (!config.IsFileIncluded(fileName))
+                {
+                    logger.LogTrace($"File {fileName} not in include list");
+                    return true;
+                }
+
+                return false;
             }
             catch
             {

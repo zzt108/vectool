@@ -14,7 +14,7 @@ public sealed partial class ActionsViewModel : ObservableObject
 {
     private static readonly FileFilter[] SolutionFilters =
     {
-        new("Solution files", new[] { "*.sln" }),
+        new("Solution files", new[] { "*.sln", "*.slnx" }),
         new("All files", new[] { "*.*" }),
     };
 
@@ -135,24 +135,12 @@ public sealed partial class ActionsViewModel : ObservableObject
     private Task RunTestsAsync() =>
         _runner.RunAsync("RunTests", requireFolders: true, async () =>
         {
+            var profile = ProfileName; // captured once: the user may switch profiles while a dialog is open
             var config = _folders.EffectiveConfig;
-            var solutions = _solutions.Find(config);
-            if (solutions.Length == 0)
+            var solutionPath = await ResolveTestSolutionAsync(profile, config);
+            if (solutionPath is null)
             {
-                await _dialogs.ShowMessageAsync("Solution Not Found", "Could not find the solution file.", MessageType.Error);
                 return;
-            }
-
-            var solutionPath = solutions[0];
-            if (solutions.Length > 1)
-            {
-                var picked = await _dialogs.PickOpenFileAsync("Select Solution File", solutions[0], SolutionFilters);
-                if (picked is null)
-                {
-                    return;
-                }
-
-                solutionPath = picked;
             }
 
             var branch = OutputNaming.SanitizeFileName(await _paths.GetBranchNameAsync(config)) ?? OutputNaming.UnknownBranch;
@@ -166,6 +154,37 @@ public sealed partial class ActionsViewModel : ObservableObject
             // The handler reports the result itself: no success message here.
             await _handlers.CreateTestRunner(solutionPath, outputPath, branch, ProfileName, config).RunAsync(CancellationToken.None);
         }, "Test Error", "Test execution failed: ");
+
+    /// <summary>
+    /// The remembered solution if it still exists, else the single discovered one, else the user's pick
+    /// (stored in the profile). Null when the user cancels.
+    /// </summary>
+    private async Task<string?> ResolveTestSolutionAsync(string profile, VectorStoreConfig config)
+    {
+        var remembered = config.TestSolution;
+        if (!string.IsNullOrWhiteSpace(remembered) && _solutions.Exists(remembered))
+        {
+            return remembered;
+        }
+
+        var hits = _solutions.Find(config);
+        if (hits.Length == 1)
+        {
+            return hits[0];
+        }
+
+        var start = hits.Length > 0
+            ? hits[0]
+            : Path.Combine(config.FolderPaths.FirstOrDefault() ?? "", "x.sln"); // the picker opens the parent of this path
+        var picked = await _dialogs.PickOpenFileAsync("Select Solution File", start, SolutionFilters);
+        if (picked is null)
+        {
+            return null;
+        }
+
+        await _folders.UpdateTestSolutionAsync(profile, picked);
+        return picked;
+    }
 
     [RelayCommand(CanExecute = nameof(CanRunAction))]
     private Task ExportRepomixAsync() =>

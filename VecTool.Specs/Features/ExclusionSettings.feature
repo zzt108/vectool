@@ -1,7 +1,7 @@
 Feature: ExclusionSettings
 
   Rule: ExclusionSettings.EditsSelectedProfile
-    The Settings tab edits the profile selected in the folder panel; Save stores presets and extras through the profile store, and a failed save keeps the previous values.
+    The Settings tab edits the profile selected in the folder panel; Save stores presets, extras and the include list through the profile store, and a failed save keeps the previous values.
 
     Scenario: Selecting a profile shows its presets and extras
       Given a user preset "dotnet" with version 1 and folders "obj,bin"
@@ -35,6 +35,28 @@ Feature: ExclusionSettings
       And the user saves
       Then an error message is shown mentioning "disk full"
       And the stored profile "A" has presets "", files "" and folders "keep"
+
+    Scenario: The include list is trimmed on Save and Revert restores it
+      Given the profiles:
+        | name | presets | files | folders | include |
+        | A    |         |       |         | *.md    |
+      And the Settings tab is opened on the profile "A"
+      When the user types the include text:
+        """
+        *.cs
+
+         *.md 
+        """
+      Then the Settings tab has unsaved changes
+      When the user saves
+      Then the stored profile "A" has included files "*.cs,*.md"
+      When the user types the include text:
+        """
+        *.txt
+        """
+      And the user reverts
+      Then the include text is "*.cs,*.md"
+      And the Settings tab has no unsaved changes
 
   Rule: ExclusionSettings.UnsavedChanges
     Unsaved edits can be reverted; switching profile with unsaved edits asks whether to save them to the previous profile.
@@ -196,3 +218,44 @@ Feature: ExclusionSettings
       When the user clicks Update on the preset "dotnet"
       Then an error message is shown mentioning "Could not update preset 'dotnet'"
       And the preset "dotnet" shows an update badge
+
+  Rule: ExclusionSettings.TestSolution
+    The Settings tab shows the profile's stored test solution and can clear it at once.
+
+    Scenario: A stored test solution is shown
+      Given the profiles:
+        | name | solution  |
+        | A    | C:\r\a.slnx |
+      When the Settings tab is opened on the profile "A"
+      Then the test solution row shows "C:\r\a.slnx"
+      And Clear test solution is enabled
+
+    Scenario: Without a stored test solution the row says none
+      Given the profiles:
+        | name | solution |
+        | A    |          |
+      When the Settings tab is opened on the profile "A"
+      Then the test solution row shows "(none)"
+      And Clear test solution is disabled
+
+    Scenario: Clear forgets the solution at once and keeps pending edits pending
+      Given the profiles:
+        | name | folders | solution  |
+        | A    |         | C:\r\a.slnx |
+      And the Settings tab is opened on the profile "A"
+      When the user types the extra folders "tmp"
+      And the user clears the test solution
+      Then the test solution row shows "(none)"
+      And Clear test solution is disabled
+      And the stored profile "A" has no test solution
+      And the profile store was saved 1 time
+      And the extra folders are "tmp"
+      And the Settings tab has unsaved changes
+
+    Scenario: A solution picked in Run Tests shows up without a profile switch
+      Given the profiles:
+        | name | solution |
+        | A    |          |
+      And the Settings tab is opened on the profile "A"
+      When Run Tests stores the solution "C:\r\b.sln" for the profile "A"
+      Then the test solution row shows "C:\r\b.sln"

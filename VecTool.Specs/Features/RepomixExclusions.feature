@@ -70,3 +70,61 @@ Feature: RepomixExclusions
         | P    |  | old-docs |
       When the project overview is built with the effective exclusions
       Then the Repomix run was given exclusions that become the ignore globs "**/old-docs/**"
+
+  Rule: RepomixExclusions.IncludeGlobs
+    Repomix gets the include list as --include globs; patterns that Repomix cannot express are skipped with a warning.
+
+    Scenario Outline: An include pattern becomes a glob or is skipped
+      Given the profile include patterns are "<patterns>"
+      When the Repomix include globs are built
+      Then the Repomix include globs are "<globs>"
+      And the Repomix include warning lists <skipped> skipped patterns
+
+      Examples:
+        | patterns   | globs               | skipped |
+        |            |                     | 0       |
+        | *.cs       | **/*.cs             | 0       |
+        | *.cs\|README.md | **/*.cs,**/README.md | 0       |
+        | *.         |                     | 1       |
+        | a,b        |                     | 1       |
+        | a"b        |                     | 1       |
+        | *.cs\|*.    | **/*.cs             | 1       |
+        | readme.md  | **/readme.md        | 0       |
+
+    Scenario Outline: The warning names the skipped patterns
+      Given the profile include patterns are "<patterns>"
+      When the Repomix include globs are built
+      Then the Repomix include warning says <warning>
+
+      Examples:
+        | patterns | warning |
+        | *.cs     | (null)  |
+        | *.cs\|*. | "Include list not fully applied to Repomix:[NL]*.: pattern ending in '.' cannot be expressed as a glob" |
+        | *.       | "Include list not fully applied to Repomix:[NL]*.: pattern ending in '.' cannot be expressed as a glob[NL][NL]No pattern could be applied: Repomix exports every file that is not ignored." |
+
+    Scenario: An include list becomes the --include argument
+      Given the profile include patterns are "*.cs|README.md"
+      When the Repomix include globs are built
+      Then the Repomix arguments contain "--include "**/*.cs,**/README.md""
+
+    Scenario: No usable pattern leaves out --include
+      Given the profile include patterns are "*."
+      When the Repomix include globs are built
+      Then the Repomix arguments have no --include
+
+  Rule: RepomixExclusions.HandoffIgnoresIncludeFilter
+    The LLM Handoff Pack uses only its own include list; Project Overview uses the profile's include list.
+
+    Scenario: The handoff pack does not get the profile include list
+      Given the profiles:
+        | name | include |
+        | P    | *.cs |
+      When the handoff pack is built with the effective exclusions
+      Then the include globs for the handoff options are ""
+
+    Scenario: The project overview gets the profile include list
+      Given the profiles:
+        | name | include |
+        | P    | *.cs |
+      When the project overview is built with the effective exclusions
+      Then the include globs for the overview options are "**/*.cs"

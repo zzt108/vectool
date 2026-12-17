@@ -97,7 +97,8 @@ namespace VecTool.Handlers
             return new RepomixIgnoreResult(globs, skipped);
         }
 
-        private static bool Accept(string raw, string pattern, List<string> skipped)
+        /// <summary>Shared accept rules of the ignore and include builders; <paramref name="argument"/> names the Repomix option in the reasons.</summary>
+        internal static bool Accept(string raw, string pattern, List<string> skipped, string argument = "--ignore")
         {
             if (pattern.Length == 0)
             {
@@ -112,13 +113,13 @@ namespace VecTool.Handlers
 
             if (pattern.Contains('"'))
             {
-                skipped.Add($"{raw.Trim()}: contains '\"' which would break the quoted --ignore argument");
+                skipped.Add($"{raw.Trim()}: contains '\"' which would break the quoted {argument} argument");
                 return false;
             }
 
             if (pattern.Contains(','))
             {
-                skipped.Add($"{raw.Trim()}: contains ',' which separates the --ignore list");
+                skipped.Add($"{raw.Trim()}: contains ',' which separates the {argument} list");
                 return false;
             }
 
