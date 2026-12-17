@@ -202,14 +202,45 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         _logger.LogInformation("Copied path '{Path}'", path);
     });
 
+    /// <summary>Removes every selected row; without a multi-selection, the selected item.</summary>
     [RelayCommand(CanExecute = nameof(HasSelection))]
-    private Task RemoveAsync() => RunOnSelectedAsync("RemoveRecentFile", "Failed to remove file from list", path =>
+    private async Task RemoveAsync()
     {
-        _manager.RemoveFile(path);
-        _logger.LogInformation("Removed '{Path}' from the list", path);
-        RequestRefresh();
-        return Task.CompletedTask;
-    });
+        using Props p = _logger.SetContext().Add("CommandName", "RemoveRecentFile");
+
+        // Taken before removing: a rebuild replaces the rows.
+        var paths = SelectedRows.Select(row => row.FilePath).ToList();
+        if (paths.Count == 0 && SelectedItem is not null)
+        {
+            paths.Add(SelectedItem.FilePath);
+        }
+
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        var current = string.Empty;
+        try
+        {
+            foreach (var path in paths)
+            {
+                current = path;
+                _manager.RemoveFile(path);
+                _logger.LogInformation("Removed '{Path}' from the list", path);
+            }
+
+            RequestRefresh();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to remove file from list: '{Path}'", current);
+
+            // The rows removed before the failure must disappear.
+            RequestRefresh();
+            await _dialogs.ShowMessageAsync("Error", $"Failed to remove file from list:\n{ex.Message}", MessageType.Error);
+        }
+    }
 
     /// <summary>Runs a command on the selected file; a failure is logged and shown as "<paramref name="failure"/>:".</summary>
     private async Task RunOnSelectedAsync(string commandName, string failure, Func<string, Task> action)

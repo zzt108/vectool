@@ -1,10 +1,11 @@
 # Backlog — plans and issues
 
 ## Open
-- remove from recent list is not working on multi-row selection (`RecentFilesViewModel.RunOnSelectedAsync` uses `SelectedItem` only, though `SelectedRows` exists)
+- app icon should be used in avalonia
+- cannot drop file from recent files to VS Code. (maybe a VS Code issue)
+- main form: actual:cannot edit/remove Selected folders and watched folders. 
 - there should be an open with ... command on recent files table
 - **`RecentFilesOutputManager.BuildOutputPath` returns a bare file name without a date** (no folder). Studio works around it in `OutputPathSuggester`. Cause (2026-12-17): `datedDir` is never assigned; with `when` set, `EnsureDatedDirectory` creates the folder but its path is discarded.
-- **Recent files entry has `fileSizeBytes: 0`** after an MD export (seen in the same check). Likely cause (2026-12-17, not proven): `MDHandler` registers the file inside the `streamWriter` block, before the flush, so `FileInfo.Length` is 0; the other handlers register after the file is closed.
 - **"No ignore patterns found" is logged as ERROR and thrown** for folders without `.gitignore`/`.vtignore` patterns (`Configuration/Exclusion/MabDotIgnoreAdapter.cs`). **Expected:** a normal case, not an error. (From S1 Phase 4 review; added 2026-12-17.)
 - **Studio Recent Files: column widths and font size are not persisted (bug).** **Actual:** resized columns fall back to the defaults after an app restart. **Expected:** widths (and font size) are restored. Cause: `RecentFilesView.axaml` hard-codes the widths and Studio never calls `UiStateConfig.Load`/`Save`, which already has `RecentFilesColumnWidths` and `RecentFilesFontSize` (`Core/Configuration/UiStateConfig.cs`). Out of scope in S4 (2026-12-16). (Column widths reported as a bug 26-12-17, no feature in progress.)
 - **Claude Code integration: headless CLI first, then an MCP server (decided 2026-12-16).** Goal: VecTool curates, summarizes and saves tokens for Claude Code (it can already grep, run git and tests itself). Today there is no headless entry point (both `Main`s start a UI) and no `ModelContextProtocol` package.

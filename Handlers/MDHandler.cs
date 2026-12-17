@@ -80,11 +80,7 @@ namespace VecTool.Handlers
                         }
                     }
 
-                    // 2. Prepare writer
-                    using var streamWriter = new StreamWriter(outputPath);
-                    var metadataWriter = new Handlers.Export.XmlMarkdownWriter(streamWriter);
-
-                    // 3. Write Document Metadata (Header)
+                    // 2. Document metadata (header)
                     var exportMetadata = new Core.Metadata.ExportMetadata
                     {
                         TotalFiles = collectedFiles.Count,
@@ -93,16 +89,22 @@ namespace VecTool.Handlers
                         ExportDate = DateTime.Now
                     };
 
-                    metadataWriter.WriteDocumentMetadata(exportMetadata);
-
-                    // 4. Write each file with XML wrapper
-                    foreach (var (metadata, content) in collectedFiles)
+                    // 3. Write the file; the block closes (flushes) the writer before step 6 reads its size
+                    using (var streamWriter = new StreamWriter(outputPath))
                     {
-                        metadataWriter.WriteFileMetadata(metadata, content);
-                    }
+                        var metadataWriter = new Handlers.Export.XmlMarkdownWriter(streamWriter);
 
-                    // 5. Close XML structure
-                    metadataWriter.WriteDocumentFooter();
+                        metadataWriter.WriteDocumentMetadata(exportMetadata);
+
+                        // 4. Write each file with XML wrapper
+                        foreach (var (metadata, content) in collectedFiles)
+                        {
+                            metadataWriter.WriteFileMetadata(metadata, content);
+                        }
+
+                        // 5. Close XML structure
+                        metadataWriter.WriteDocumentFooter();
+                    }
 
                     // 6. Register successful export
                     if (RecentFilesManager != null && File.Exists(outputPath))

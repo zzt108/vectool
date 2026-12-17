@@ -1,10 +1,12 @@
 using System.Xml.Linq;
 using DocXHandlerTests;
 using Microsoft.Extensions.Logging;
+using NSubstitute;
 using NUnit.Framework;
 using Shouldly;
 using VecTool.Configuration;
 using VecTool.Handlers;
+using VecTool.RecentFiles;
 
 namespace UnitTests.Handlers
 {
@@ -91,6 +93,29 @@ namespace UnitTests.Handlers
             ShouldContainFile(codebase, MainFileName, ContentOfMainFile);
             var sub = ShouldContainFile(codebase, SubFileName, ContentOfSubFile);
             sub.Attribute("path")!.Value.ShouldContain(MarkdownSubFolderName);
+        }
+
+        [Test]
+        public void ExportSelectedFoldersToMarkdown_ShouldRegisterTheFinalFileSize()
+        {
+            string folder = Path.Combine(testRootPath, MarkdownFolder1Name);
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, Markdown1FileName), ContentOfMarkdownFile1);
+            string outputMarkdownPath = Path.Combine(testRootPath, "output_size.md");
+
+            long registeredSize = -1;
+            var recentFiles = Substitute.For<IRecentFilesManager>();
+            recentFiles
+                .When(m => m.RegisterGeneratedFile(
+                    Arg.Any<string>(), Arg.Any<RecentFileType>(), Arg.Any<IReadOnlyList<string>>(),
+                    Arg.Any<long>(), Arg.Any<DateTime?>()))
+                .Do(call => registeredSize = call.ArgAt<long>(3));
+
+            new MDHandler(logger, null, recentFiles).ExportSelectedFolders(
+                outputMarkdownPath,
+                GetVectorStoreConfig(new List<string> { folder }));
+
+            registeredSize.ShouldBe(new FileInfo(outputMarkdownPath).Length);
         }
 
         [SetUp]

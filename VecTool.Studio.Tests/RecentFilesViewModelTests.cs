@@ -413,6 +413,42 @@ public class RecentFilesViewModelTests
         Names(vm).ShouldBe(new[] { "beta.md", "gone.md" });
     }
 
+    [Test]
+    public async Task Commands_Remove_MultipleSelected_RemovesAll()
+    {
+        var vm = CreateWithThree();
+        _manager.When(m => m.RemoveFile(Arg.Any<string>()))
+            .Do(call => _listed.RemoveAll(f => f.FilePath == call.Arg<string>()));
+        vm.SelectedItem = vm.Items[0];
+        vm.SelectedRows = new[] { vm.Items[0], vm.Items[1] };
+        _manager.ClearReceivedCalls();
+
+        await vm.RemoveCommand.ExecuteAsync(null);
+
+        _manager.Received(1).RemoveFile(@"C:\out\Alpha.md");
+        _manager.Received(1).RemoveFile(@"C:\out\beta.md");
+        _manager.Received(1).GetRecentFiles();
+        Names(vm).ShouldBe(new[] { "gone.md" });
+    }
+
+    [Test]
+    public async Task Commands_Remove_FailsMidLoop_RefreshesAndShowsError()
+    {
+        var vm = CreateWithThree();
+        _manager.When(m => m.RemoveFile(@"C:\out\Alpha.md"))
+            .Do(call => _listed.RemoveAll(f => f.FilePath == call.Arg<string>()));
+        _manager.When(m => m.RemoveFile(@"C:\out\beta.md")).Do(_ => throw new IOException("boom"));
+        vm.SelectedItem = vm.Items[0];
+        vm.SelectedRows = new[] { vm.Items[0], vm.Items[1] };
+        _manager.ClearReceivedCalls();
+
+        await vm.RemoveCommand.ExecuteAsync(null);
+
+        _manager.Received(1).GetRecentFiles();
+        await _dialogs.Received(1).ShowMessageAsync("Error", "Failed to remove file from list:\nboom", MessageType.Error);
+        Names(vm).ShouldBe(new[] { "beta.md", "gone.md" });
+    }
+
     // ---- List.Drop
 
     [Test]
