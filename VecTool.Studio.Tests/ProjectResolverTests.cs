@@ -37,6 +37,13 @@ public class ProjectResolverTests
     }
 
     [Test]
+    public void Resolve_ExportFolderWinsOverWatchedRootOfAnotherProfile()
+    {
+        // "A" (first by name) watches C:\watched; the file was exported from Z's folder into it.
+        Resolve(@"C:\watched\x.md", @"C:\z", @"C:\watched").ShouldBe("Z");
+    }
+
+    [Test]
     public void Create_InvalidRoot_IsIgnored()
     {
         var profiles = new Dictionary<string, VectorStoreConfig>

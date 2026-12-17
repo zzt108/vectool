@@ -9,9 +9,9 @@ namespace VecTool.Studio.ViewModels.RecentFiles;
 /// </summary>
 public sealed class ProjectResolver
 {
-    private readonly List<(string Name, List<string> AllRoots, List<string> WatchedRoots)> _profiles;
+    private readonly List<(string Name, List<string> FolderRoots, List<string> WatchedRoots)> _profiles;
 
-    private ProjectResolver(List<(string Name, List<string> AllRoots, List<string> WatchedRoots)> profiles) => _profiles = profiles;
+    private ProjectResolver(List<(string Name, List<string> FolderRoots, List<string> WatchedRoots)> profiles) => _profiles = profiles;
 
     /// <summary>Profiles ordered by name; roots that cannot be normalized (empty, relative, invalid) are dropped.</summary>
     public static ProjectResolver Create(IReadOnlyDictionary<string, VectorStoreConfig> profiles) =>
@@ -20,8 +20,7 @@ public sealed class ProjectResolver
             .Select(p =>
             {
                 var watched = NormalizeAll(p.Value.WatchedFolders);
-                var all = NormalizeAll(p.Value.FolderPaths).Concat(watched).ToList();
-                return (p.Key, all, watched);
+                return (p.Key, NormalizeAll(p.Value.FolderPaths), watched);
             })
             .ToList());
 
@@ -30,11 +29,21 @@ public sealed class ProjectResolver
 
     public string? Resolve(RecentFileInfo file)
     {
-        // Pass 1: the folders the file was generated from.
+        // Pass 1a: the folders the file was generated from. They win over watched roots, because the watcher
+        // also stamps its own root (e.g. the app data folder) into the sources of every file it registers.
         var sources = NormalizeAll(file.SourceFolders);
-        foreach (var (name, allRoots, _) in _profiles)
+        foreach (var (name, folderRoots, _) in _profiles)
         {
-            if (sources.Any(source => allRoots.Any(root => PathUtil.IsUnderOrEqualNormalized(source, root))))
+            if (sources.Any(source => folderRoots.Any(root => PathUtil.IsUnderOrEqualNormalized(source, root))))
+            {
+                return name;
+            }
+        }
+
+        // Pass 1b: a source under a watched folder.
+        foreach (var (name, _, watchedRoots) in _profiles)
+        {
+            if (sources.Any(source => watchedRoots.Any(root => PathUtil.IsUnderOrEqualNormalized(source, root))))
             {
                 return name;
             }
