@@ -53,7 +53,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| RepomixExclusions.FromEffective | Repomix receives the effective lists as ignore globs; patterns it cannot express are skipped with a log line. | ✅ | 1 | 6 |  | RepomixExclusions.feature |
+| RepomixExclusions.FromEffective | Repomix receives the effective lists as ignore globs; patterns it cannot express are skipped with a log line. | ✅ | 1 | 7 |  | RepomixExclusions.feature |
 | RepomixExclusions.FromVtIgnore | Simple .vtignore lines are passed to Repomix; negations and lines it cannot express are skipped with a log line. | ✅ | 3 | 8 |  | RepomixExclusions.feature |
 | RepomixExclusions.HandoffUsesEffective | LLM Handoff Pack and Project Overview pass the profile's effective exclusions to Repomix. | ✅ | 2 | 2 |  | RepomixExclusions.feature |
 | RepomixExclusions.IncludeGlobs | Repomix gets the include list as --include globs; patterns that Repomix cannot express are skipped with a warning. | ✅ | 4 | 13 |  | RepomixExclusions.feature |
