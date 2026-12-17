@@ -21,10 +21,9 @@
 
 ## From Avalonia parity S3a (done 2026-12-17) - follow-ups
 
-- **S3b:** done 2026-12-17 (include filter, remembered test solution); see the section below.
 - **Editable global list:** the global exclusions still live in `App.config` (read-only in the Settings tab). Move them to an editable file with a UI.
 - **`LegacyConfigAdapter.LoadFromRoot` fallback:** it reloads `FromAppConfig()` and so ignores presets and extras; harmless in Studio (not on the action path) but a trap for new callers.
-- **Repomix argument length:** the joined `--ignore` list is only logged and warned about above 6000 chars (Windows limit 8191). Fallback idea: write a Repomix config file with the ignore list.
+- **Repomix argument length / temp config file:** the joined `--ignore` and `--include` lists are only warned about above 6000 chars (`RepomixHandler.cs:362`; Windows limit 8191). Fallback idea: write a temporary Repomix config file with both lists.
 - **Presets are read per profile, not once per snapshot** in `WatchedFolderService.QueueSnapshot` (small files, no cache by design); add a per-call cache if profile counts grow.
 
 ## From Avalonia parity S3b (done 2026-12-17) - follow-ups
@@ -32,7 +31,6 @@
 - **Per-project test command:** Run Tests always uses `dotnet test`; Gradle and other runners need a per-project command.
 - **Per-project Repomix options:** compress, remove comments and the like are still global per action.
 - **Path patterns in the include list:** only file-name patterns work (`*.cs`); `src/**/*.cs` is skipped for Repomix and never matches in the Markdown export.
-- **Repomix temp config file** for long `--ignore` / `--include` lists (the command line is warned about above 6000 chars, Windows limit 8191).
 - **Include patterns in presets:** the include list is per profile only.
 - **Two Studio instances overwrite each other's profiles (found in the S3b manual check, 2026-12-17):** every save writes the whole `vectorStoreFolders.json` from the instance's memory, so an older instance silently undoes the other one's changes (a new profile's folders and include list were lost). Options: single-instance guard, or reload and merge before saving, or a file-changed check.
 - **Studio UX polish (found in the S3b manual check, 2026-12-17):**
@@ -40,14 +38,11 @@
   - Long paths are cut off (Settings "Test solution" row, selected folders): add `ToolTip.Tip` with the full path.
   - Export menu items have no explanation: a short `ToolTip.Tip` per action saying what it produces.
 
-## From Avalonia parity S3 (skipped 2026-12-16, built as S3a 2026-12-17)
-
-- **Working Settings tab in Studio (per-profile excluded files/folders).** Also covers the request "should be possible to specify ignored folders in a project" (merged 2026-12-17). The model works (`PerVectorStoreSettings`: `From`, `Save`, 18 unit tests) and exports use the profile's `ExcludedFiles`/`ExcludedFolders`. Proposal: `SettingsViewModel` over `PerVectorStoreSettings` + `IProfileStore`, editing the currently selected profile (no second combo); inherit checkbox enables/disables the list; Save; Reset. Open: Reset meaning (discard edits vs back to global), inherit is inferred (list equals `App.config` global list), so a later `App.config` change makes an inherited profile look custom (a stored flag would change the JSON shape). `MainWindow.axaml` already has a `TabControl` (Recent Files, Main) to add the tab to.
-
-
+- **`VectorStore.OpenAI.Test` prints no result with `--no-build`** (noted as "not investigated" in the S3a `review.md`, 2026-12-17). Find out whether the project runs at all or hides a red or never-run test project.
 
 ## Done
 
+- **Working Settings tab in Studio (2026-12-17):** built as S3a/S3b (`ExclusionSettingsViewModel`: presets, extra exclusions, include filter, `.vtignore` buttons, remembered test solution). Also covered the request to specify ignored folders per project.
 - **Recent Files bundle (2026-12-17):** column widths are remembered (`UiStateLayoutStore`), "Open with..." on recent files, `RecentFilesOutputManager.BuildOutputPath` returns a sanitized name via `OutputNaming.SanitizeFileName` (own sanitizer removed), rows built without blocking the UI thread on network paths (`IBackgroundRunner`, network cache), `IStorageFile` lists disposed (F6), awaited error dialog in `AddDroppedFilesAsync` (F7).
 - **MD export finds 0 files when the app is started from another working directory (2026-12-15).** `MimeTypeProvider` resolved its JSON config against the current directory and `FileValidator.IsFileValid` swallowed the exception. Fixed in Avalonia S1 (`AppContext.BaseDirectory`, `IsFileValid` logs, test `MimeTypeProviderWorkingDirTests`); real-app re-run passed (`.doc/26-12-15 Avalonia parity/manual-check.md`, "Markdown export completed. 3 files").
 - S1 D5, save-with-rollback helper in `FolderProfileViewModel`: done as `TrySaveAsync`.
