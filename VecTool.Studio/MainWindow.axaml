@@ -14,6 +14,14 @@
         Height="560"
         Title="{Binding WindowTitle}">
 
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+M" Command="{Binding Actions.ConvertToMarkdownCommand}" />
+    <KeyBinding Gesture="Ctrl+G" Command="{Binding Actions.GetGitChangesCommand}" />
+    <KeyBinding Gesture="Ctrl+F" Command="{Binding Actions.FileSizeSummaryCommand}" />
+    <KeyBinding Gesture="Ctrl+T" Command="{Binding Actions.RunTestsCommand}" />
+    <KeyBinding Gesture="Ctrl+R" Command="{Binding Actions.ExportRepomixCommand}" />
+  </Window.KeyBindings>
+
   <DockPanel>
 
     <Menu DockPanel.Dock="Top">
@@ -22,15 +30,23 @@
       </MenuItem>
 
       <MenuItem Header="_Actions">
-        <MenuItem Header="_Convert to MD" Command="{Binding Actions.ConvertToMarkdownCommand}" HotKey="Ctrl+M" InputGesture="Ctrl+M" />
-        <MenuItem Header="Get _Git Changes" Command="{Binding Actions.GetGitChangesCommand}" HotKey="Ctrl+G" InputGesture="Ctrl+G" />
-        <MenuItem Header="File _Size Summary" Command="{Binding Actions.FileSizeSummaryCommand}" HotKey="Ctrl+F" InputGesture="Ctrl+F" />
-        <MenuItem Header="Run _Tests" Command="{Binding Actions.RunTestsCommand}" HotKey="Ctrl+T" InputGesture="Ctrl+T" />
+        <MenuItem Header="_Convert to MD" Command="{Binding Actions.ConvertToMarkdownCommand}" InputGesture="Ctrl+M"
+                  ToolTip.Tip="Writes the files of the selected folders (exclusions respected) into one Markdown file, for pasting into an AI chat." />
+        <MenuItem Header="Get _Git Changes" Command="{Binding Actions.GetGitChangesCommand}" InputGesture="Ctrl+G"
+                  ToolTip.Tip="Creates a prompt file with the repository stats and changes. Paste it into a chat to get a commit message. Also writes a Markdown export of the folders next to it." />
+        <MenuItem Header="File _Size Summary" Command="{Binding Actions.FileSizeSummaryCommand}" InputGesture="Ctrl+F"
+                  ToolTip.Tip="Writes a Markdown report of the sizes of the files that would be exported (exclusions respected)." />
+        <MenuItem Header="Run _Tests" Command="{Binding Actions.RunTestsCommand}" InputGesture="Ctrl+T"
+                  ToolTip.Tip="Builds and runs dotnet test on the profile's solution, then saves a Markdown file with the test summary, the output and recommendations." />
         <Separator />
-        <MenuItem Header="Export to _Repomix" Command="{Binding Actions.ExportRepomixCommand}" HotKey="Ctrl+R" InputGesture="Ctrl+R" />
-        <MenuItem Header="Repomix Export (_Lean)" Command="{Binding Actions.ExportRepomixLeanCommand}" />
-        <MenuItem Header="LLM _Handoff Pack" Command="{Binding Actions.LlmHandoffPackCommand}" />
-        <MenuItem Header="LLM _Project Overview" Command="{Binding Actions.LlmProjectOverviewCommand}" />
+        <MenuItem Header="Export to _Repomix" Command="{Binding Actions.ExportRepomixCommand}" InputGesture="Ctrl+R"
+                  ToolTip.Tip="Packs the first selected folder into one Repomix XML file for an AI chat (token count shown afterwards)." />
+        <MenuItem Header="Repomix Export (_Lean)" Command="{Binding Actions.ExportRepomixLeanCommand}"
+                  ToolTip.Tip="Repomix XML export with compression, comments and empty lines removed (smaller output)." />
+        <MenuItem Header="LLM _Handoff Pack" Command="{Binding Actions.LlmHandoffPackCommand}"
+                  ToolTip.Tip="Builds a Repomix XML pack for handing a feature over to an LLM: instructions, the chosen .doc feature folder, changed files in full and the uncommitted diff." />
+        <MenuItem Header="LLM _Project Overview" Command="{Binding Actions.LlmProjectOverviewCommand}"
+                  ToolTip.Tip="Builds a lean (compressed) Repomix XML overview of the whole git repository, with the project CLAUDE.md, so an LLM can get oriented." />
       </MenuItem>
 
       <MenuItem Header="_Help">
@@ -82,7 +98,13 @@
             <Button Content="Remove Folder" Command="{Binding RemoveFolderCommand}" />
           </StackPanel>
 
-          <ListBox Grid.Row="2" ItemsSource="{Binding SelectedFolders}" SelectedItem="{Binding SelectedFolder}" />
+          <ListBox Grid.Row="2" ItemsSource="{Binding SelectedFolders}" SelectedItem="{Binding SelectedFolder}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
 
           <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,8" Spacing="8">
             <TextBlock Text="Watched folders" FontWeight="Bold" VerticalAlignment="Center" />
@@ -91,7 +113,13 @@
             <Button Content="Remove Watched Folder" Command="{Binding RemoveWatchedFolderCommand}" />
           </StackPanel>
 
-          <ListBox Grid.Row="4" ItemsSource="{Binding WatchedFolders}" SelectedItem="{Binding SelectedWatchedFolder}" />
+          <ListBox Grid.Row="4" ItemsSource="{Binding WatchedFolders}" SelectedItem="{Binding SelectedWatchedFolder}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
         </Grid>
       </TabItem>
     </TabControl>

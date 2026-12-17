@@ -33,7 +33,7 @@
 - **Per-project Repomix options:** compress, remove comments and the like are still global per action.
 - **Path patterns in the include list:** only file-name patterns work (`*.cs`); `src/**/*.cs` is skipped for Repomix and never matches in the Markdown export.
 - **Include patterns in presets:** the include list is per profile only.
-- **Studio UX polish (found in the S3b manual check, 2026-12-17):**
+- **Studio UX polish (found in the S3b manual check, 2026-12-17) — DONE 2026-12-17, manual check passed (Window.KeyBindings, path and action tooltips):**
   - Keyboard shortcuts (Ctrl+M/G/F/T/R) do not fire: `MainWindow.axaml:25-30` sets `HotKey` on `MenuItem`s inside a closed sub-menu (likely not registered until the menu opens). Fix idea: `Window.KeyBindings` bound to the same commands.
   - Long paths are cut off (Settings "Test solution" row, selected folders): add `ToolTip.Tip` with the full path.
   - Export menu items have no explanation: a short `ToolTip.Tip` per action saying what it produces.

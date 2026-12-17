@@ -47,7 +47,7 @@
         <TextBlock Text="Test solution" FontWeight="Bold" Margin="0,8,0,0" />
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearTestSolutionCommand}" />
-          <TextBlock Text="{Binding TestSolutionDisplay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+          <TextBlock Text="{Binding TestSolutionDisplay}" ToolTip.Tip="{Binding TestSolutionDisplay}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
         </DockPanel>
 
         <TextBlock Text="Project folders (.vtignore)" FontWeight="Bold" Margin="0,8,0,0" />
@@ -59,7 +59,7 @@
                         Content="Open .vtignore"
                         Command="{Binding OpenCommand}"
                         CommandParameter="{Binding Folder}" />
-                <TextBlock Text="{Binding Folder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding Folder}" ToolTip.Tip="{Binding Folder}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
               </DockPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
