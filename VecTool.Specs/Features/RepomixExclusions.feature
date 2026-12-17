@@ -13,6 +13,7 @@ Feature: RepomixExclusions
         | kind   | pattern | globs      | skipped |
         | folder | obj     | **/obj/**  |         |
         | file   | *.log   | **/*.log   |         |
+        | file   | .gitignore |         |         |
         | file   | *.      |            | *.      |
         | folder | a,b     |            | a,b     |
         | folder | a"b     |            | a"b     |

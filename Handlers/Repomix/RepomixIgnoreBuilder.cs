@@ -40,7 +40,7 @@ namespace VecTool.Handlers
             foreach (var raw in excludedFiles)
             {
                 var file = raw.Trim();
-                if (!Accept(raw, file, skipped))
+                if (!Accept(raw, file, skipped) || IsGitignoreFile(file))
                 {
                     continue;
                 }
@@ -71,6 +71,11 @@ namespace VecTool.Handlers
                 var body = line.TrimStart('/');
                 var isFolder = body.EndsWith('/');
                 body = body.TrimEnd('/');
+                if (!isFolder && IsGitignoreFile(body))
+                {
+                    continue;
+                }
+
                 if (body.Length == 0)
                 {
                     skipped.Add($"{line}: empty pattern");
@@ -96,6 +101,14 @@ namespace VecTool.Handlers
 
             return new RepomixIgnoreResult(globs, skipped);
         }
+
+        /// <summary>
+        /// True for a pattern that names the <c>.gitignore</c> file. It must never become a <c>--ignore</c> glob:
+        /// Repomix 1.8.0 then stops reading .gitignore and packs every gitignored file (build output, test results).
+        /// The Markdown traverser leaves the file out itself; in a Repomix pack it just stays in.
+        /// </summary>
+        private static bool IsGitignoreFile(string pattern) =>
+            string.Equals(pattern.TrimStart('/'), ".gitignore", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Shared accept rules of the ignore and include builders; <paramref name="argument"/> names the Repomix option in the reasons.</summary>
         internal static bool Accept(string raw, string pattern, List<string> skipped, string argument = "--ignore")

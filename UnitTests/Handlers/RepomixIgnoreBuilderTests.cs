@@ -15,5 +15,25 @@ namespace UnitTests.Handlers
 
             ignore.Skipped.ShouldHaveSingleItem().ShouldBe("a,b: contains ',' which separates the --ignore list");
         }
+
+        // Repomix 1.8.0 stops honouring .gitignore when .gitignore itself is in --ignore.
+        [Test]
+        public void Build_GitignoreFileInExcludedFiles_ProducesNoGlob()
+        {
+            var ignore = RepomixIgnoreBuilder.Build([], [".gitignore", "*.log"]);
+
+            ignore.Globs.ShouldBe(["**/*.log"]);
+            ignore.Skipped.ShouldBeEmpty();
+        }
+
+        [TestCase(".gitignore")]
+        [TestCase("/.gitignore")]
+        public void Build_GitignoreFileInVtIgnore_ProducesNoGlob(string line)
+        {
+            var ignore = RepomixIgnoreBuilder.Build([], [], [line, "obj/"]);
+
+            ignore.Globs.ShouldBe(["**/obj/**"]);
+            ignore.Skipped.ShouldBeEmpty();
+        }
     }
 }
