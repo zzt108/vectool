@@ -30,7 +30,7 @@ You can use VecTool to test itself!
 
 ## Guidelines
 
-1. **No UI Dependencies**: Tests should not rely on WinForms components (except specialized UI logic tests running in STA).
+1. **No UI Dependencies**: Tests should not rely on UI framework components; UI logic is tested through the ViewModels.
 2. **Mocking**: Use `Moq` (or manual mocks) for FileSystem and GitRunner where possible to speed up tests.
 3. **Naming**: Use `Should_ExpectedBehavior_When_Condition`.
 

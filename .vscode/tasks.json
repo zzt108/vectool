@@ -50,7 +50,7 @@
         "watch",
         "run",
         "--project",
-        "${workspaceFolder}/OaiUI/oaiUI.csproj"
+        "${workspaceFolder}/VecTool.Studio/VecTool.Studio.csproj"
       ],
       "problemMatcher": "$msCompile"
     }

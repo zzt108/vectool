@@ -1,7 +1,7 @@
 # VecTool
 
 **Version**: 4.7 (display version `4.7.p0`, set in `Directory.Build.props`)  
-**Framework**: .NET 10 Windows (WinForms; Avalonia shell `VecTool.Studio` in preview)  
+**Framework**: .NET 10 Windows (Avalonia, `VecTool.Studio`)  
 **License**: Apache 2.0  
 **Status**: Production-Ready with Active Development
 
@@ -9,7 +9,7 @@
 
 ## Overview
 
-VecTool is a modular C# WinForms desktop application designed to export code projects in AI-digestible formats and manage Git-based development workflows. It bridges the gap between local development environments and large language models (LLMs).
+VecTool is a modular C# Avalonia desktop application designed to export code projects in AI-digestible formats and manage Git-based development workflows. It bridges the gap between local development environments and large language models (LLMs).
 
 ### 📚 Documentation
 
@@ -68,7 +68,7 @@ Export project hierarchies to optimized **XML-wrapped Markdown** files with:
 | Component | Technology | Version | Purpose |
 |-----------|-----------|---------|---------|
 | **Framework** | .NET | 8.0+ | Latest runtime |
-| **UI** | Windows Forms (`OaiUI`), Avalonia 11 (`VecTool.Studio`, preview) | net10.0-windows | Desktop application |
+| **UI** | Avalonia 11 (`VecTool.Studio`) | net10.0-windows | Desktop application |
 | **Testing** | NUnit + Shouldly | 4.x | Test framework and assertions |
 | **Logging** | LogCtx + NLog | main branch | Structured logging |
 | **Git Integration** | GitignoreParserNet | 0.2.0+ | .gitignore compliance |
@@ -82,7 +82,7 @@ Export project hierarchies to optimized **XML-wrapped Markdown** files with:
 
 ### Prerequisites
 
-- **Windows 10 or later** (.NET 10 WinForms)
+- **Windows 10 or later** (.NET 10, `net10.0-windows`)
 - **.NET 10 SDK** (or Runtime to only run a published build)
 - **Git** (for repository operations)
 - **Node.js** (optional, for Repomix export via `npx repomix`)
@@ -96,20 +96,13 @@ cd vectool
 
 # Build & Run
 dotnet build VecTool.sln -c Release
-dotnet run --project OaiUI/Vectool.UI.csproj
+dotnet run --project VecTool.Studio/VecTool.Studio.csproj
 
 # Test
-dotnet test UnitTests/UnitTests.csproj
+dotnet test VecTool.sln
 ```
 
-To try the Avalonia shell (preview, slices S1+S2: folder profiles, all Actions menu items, recent files):
-
-```bash
-dotnet run --project VecTool.Studio/VecTool.Studio.csproj
-dotnet test VecTool.Studio.Tests
-```
-
-Studio shares profiles (`vectorStoreFolders.json`) and recent files with the WinForms app in `%APPDATA%\VecTool\`.
+Profiles (`vectorStoreFolders.json`) and recent files live in `%APPDATA%\VecTool\`. The former WinForms UI (`OaiUI`) was removed; it is in git history.
 
 See [User Guide](.doc/USER_GUIDE.md) for detailed configuration instructions.
 
@@ -119,7 +112,7 @@ See [User Guide](.doc/USER_GUIDE.md) for detailed configuration instructions.
 
 VecTool follows **SOLID principles** and is split into modular layers:
 
-- **Presentation**: `OaiUI` (WinForms); `VecTool.Studio` (Avalonia, preview) on top of `VecTool.Studio.ViewModels` (UI-agnostic MVVM, covered by `VecTool.Studio.Tests`)
+- **Presentation**: `VecTool.Studio` (Avalonia) on top of `VecTool.Studio.ViewModels` (UI-agnostic MVVM, covered by `VecTool.Studio.Tests`)
 - **Application**: `Handlers` (Logic)
 - **Domain**: `Core` (Git, File System)
 - **Infrastructure**: `Configuration`, `LogCtx`

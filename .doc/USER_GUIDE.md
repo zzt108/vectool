@@ -79,9 +79,9 @@ Needs [Repomix](https://github.com/yamadashy/repomix) (`npm i -g repomix`, or No
 
 The handoff and overview actions need git (the folder must be inside a repository).
 
-## VecTool Studio (Avalonia preview)
+## VecTool Studio (Avalonia)
 
-`VecTool.Studio` is the new Avalonia UI. It does not have all the features of the WinForms app yet; slices S1, S2 and S4 cover:
+`VecTool.Studio` is the VecTool UI (the former WinForms UI was removed on 2026-12-17). Not available yet: the Settings tab (per-profile exclusions) and the prompt library browser. It covers:
 
 - **Vector store profiles**: pick one from the drop-down, type a name and press **Create**, or press **Remove** to delete the selected profile (you are asked first; only the profile entry is removed, never the folders on disk). Your last selection is remembered.
 - **Folders**: add source folders to the selected profile.

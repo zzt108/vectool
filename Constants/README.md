@@ -27,6 +27,6 @@ body.Append(TagBuilder.BuildFileNameTag(fileName));
 
 ## Integration Projects
 - DocXHandler.csproj
-- OaiUI.csproj  
+- VecTool.Studio.csproj  
 - UnitTests.csproj
 - Core.csproj

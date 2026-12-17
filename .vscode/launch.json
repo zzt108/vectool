@@ -2,12 +2,12 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Launch Vectool UI",
+            "name": "Launch VecTool Studio",
             "type": "coreclr",
             "request": "launch",
-            "program": "${workspaceFolder}/OaiUI/bin/Debug/net8.0-windows/Vectool.UI.exe",
+            "program": "${workspaceFolder}/VecTool.Studio/bin/Debug/net10.0-windows/VecTool.Studio.exe",
             "args": [],
-            "cwd": "${workspaceFolder}/OaiUI/bin/Debug/net8.0-windows",
+            "cwd": "${workspaceFolder}/VecTool.Studio/bin/Debug/net10.0-windows",
             "console": "internalConsole",
             "stopAtEntry": false,
             "internalConsoleOptions": "openOnSessionStart"
