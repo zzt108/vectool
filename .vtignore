@@ -1,5 +1,18 @@
-# Tests
+# Tests (test code out, .feature files stay)
 unittests/
+UnitTests/**
+LogCtx/**
+VecTool.Studio.Tests/**
+Export.Docx.Tests/**
+Export.Pdf.Test/**
+VectorStore.OpenAI.Test/**
+VecTool.Specs/Steps/**
+VecTool.Specs/Catalog/**
+VecTool.Specs/*.csproj
+
+# Feature work folders and agent rules (top-level .doc/*.md files stay)
+.doc/*/**
+.agent/**
 
 # LogCtx
 logctx/
