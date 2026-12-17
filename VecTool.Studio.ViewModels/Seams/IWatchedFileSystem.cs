@@ -9,6 +9,12 @@ public interface IWatchedFileSystem
 
     bool DirectoryExists(string path);
 
+    /// <summary>
+    /// UNC (<c>\\server\share</c>, <c>\\?\UNC\...</c>) or a drive whose type is Network. Never blocks on the network
+    /// and never throws: false for anything it cannot classify.
+    /// </summary>
+    bool IsNetworkPath(string path);
+
     long GetLength(string path);
 
     /// <summary>The later of creation and last write time.</summary>

@@ -22,6 +22,12 @@ public sealed class AvaloniaFileShellService : IFileShellService
         using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
     }
 
+    public void OpenWith(string path)
+    {
+        // OpenAs_RunDLL takes the rest of the command line as the path: with quotes it showed no dialog (manual check, 2026-12-17).
+        using var process = Process.Start(new ProcessStartInfo("rundll32.exe", $"shell32.dll,OpenAs_RunDLL {path}") { UseShellExecute = false });
+    }
+
     public void ShowInExplorer(string path)
     {
         using var process = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });

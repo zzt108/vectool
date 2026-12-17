@@ -49,6 +49,43 @@ public sealed class WatchedFileSystem : IWatchedFileSystem
 
     public bool DirectoryExists(string path) => Directory.Exists(path);
 
+    public bool IsNetworkPath(string path)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return false;
+            }
+
+            // Forward and mixed slashes mean the same as backslashes.
+            var normalized = path.Replace('/', '\\');
+
+            // UNC is decided by its shape: no round trip to the server.
+            if (normalized.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (normalized.StartsWith(@"\\?\", StringComparison.Ordinal))
+            {
+                normalized = normalized[4..];   // \\?\Z:\... is a drive path in long form
+            }
+            else if (normalized.StartsWith(@"\\", StringComparison.Ordinal) && !normalized.StartsWith(@"\\.\", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            // Mapped drive: GetDriveType only reads local drive info.
+            return normalized.Length >= 2 && normalized[1] == ':' && char.IsAsciiLetter(normalized[0])
+                && new DriveInfo(normalized[..1]).DriveType == DriveType.Network;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     public long GetLength(string path) => new FileInfo(path).Length;
 
     public DateTimeOffset GetTimestamp(string path)

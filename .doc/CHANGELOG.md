@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **VecTool.Studio**: Recent Files: column widths are remembered between runs; new context menu command **Open with...**; network files are checked in the background (the UI no longer waits on an unreachable share) and profile roots are normalized once per rebuild; the error dialog of a failed drop is awaited; replaced drag-out storage files are disposed.
+- **RecentFiles**: `RecentFilesOutputManager.BuildOutputPath` lost its dead `when` parameter and uses `OutputNaming.SanitizeFileName`; the private sanitizer is gone.
+
 - **VecTool.Studio**: the busy flag now covers the whole action, including its save dialog.
 - **VecTool.Studio**: `recentFilesMaxCount` 30 → 200 in its `App.config`.
 

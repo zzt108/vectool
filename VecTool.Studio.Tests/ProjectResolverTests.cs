@@ -36,6 +36,34 @@ public class ProjectResolverTests
         Resolve(filePath, source).ShouldBe(expected);
     }
 
+    [Test]
+    public void Create_InvalidRoot_IsIgnored()
+    {
+        var profiles = new Dictionary<string, VectorStoreConfig>
+        {
+            ["A"] = new VectorStoreConfig { FolderPaths = new List<string> { "", @"relative\dir", @"C:\a" } },
+        };
+        var file = new RecentFileInfo(@"C:\out\x.md", DateTimeOffset.Now, RecentFileType.Unknown, new List<string> { @"C:\a\sub", "bad" }, 0);
+
+        ProjectResolver.Create(profiles).Resolve(file).ShouldBe("A");
+        ProjectResolver.Create(profiles).Resolve(
+            new RecentFileInfo(@"C:\out\x.md", DateTimeOffset.Now, RecentFileType.Unknown, new List<string> { @"relative\dir" }, 0))
+            .ShouldBeNull();
+    }
+
+    [TestCase(@"C:\out\x.md", @"C:\z")]
+    [TestCase(@"C:\out\x.md", @"C:\watched\sub")]
+    [TestCase(@"C:\out\x.md", @"C:\shared")]
+    [TestCase(@"C:\watched\x.md", @"C:\z")]
+    [TestCase(@"C:\watched\x.md", null)]
+    [TestCase(@"C:\other\x.md", null)]
+    public void InstanceResolve_EqualsStaticResolve(string filePath, string? source)
+    {
+        var file = new RecentFileInfo(filePath, DateTimeOffset.Now, RecentFileType.Unknown, source is null ? new List<string>() : new List<string> { source }, 0);
+
+        ProjectResolver.Create(_profiles).Resolve(file).ShouldBe(ProjectResolver.Resolve(file, _profiles));
+    }
+
     [TestCase(@"C:\watched\x.md", "A")] // no sources, file under a watched folder
     [TestCase(@"C:\a\x.md", null)]      // file under an exported folder only
     [TestCase(@"C:\other\x.md", null)]  // no match

@@ -156,6 +156,18 @@ namespace VecTool.Core.Configuration
             }
         }
 
+        /// <summary>
+        /// Replace only the saved column widths; the other saved values (font size, row height scale) stay as they are.
+        /// </summary>
+        public static void SaveColumnWidths(IReadOnlyDictionary<string, int> widths, string? directory = null)
+        {
+            if (widths is null) throw new ArgumentNullException(nameof(widths));
+
+            var state = Load(directory);
+            state.RecentFilesColumnWidths = new Dictionary<string, int>(widths, StringComparer.Ordinal);
+            Save(state, directory);
+        }
+
         private static string ResolveUiStatePath(string? directory)
         {
             string baseDir = directory ?? InferConfigDirectory() ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Generated");

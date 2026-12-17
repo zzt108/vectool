@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using VecTool.Configuration.Helpers;
 using VecTool.Core.Configuration;
+using VecTool.Core.Helpers;
 
 /// <summary>
 /// Manages creation and cleanup of the output directory structure.
@@ -67,24 +68,19 @@ public sealed class RecentFilesOutputManager
     }
 
     /// <summary>
-    /// Builds a safe output file path under the dated directory with enum-derived suffix.
+    /// Builds a safe output file name (no folder) with the enum-derived suffix.
     /// </summary>
-    public string BuildOutputPath(string fileName, RecentFileType fileType, DateTimeOffset? when = null)
+    /// <exception cref="ArgumentException">The name is blank or nothing usable is left after sanitizing.</exception>
+    public string BuildOutputPath(string fileName, RecentFileType fileType)
     {
         if (string.IsNullOrWhiteSpace(fileName))
             throw new ArgumentException("fileName is required.", nameof(fileName));
 
-        string? datedDir = null;
-        if (when.HasValue)
-            EnsureDatedDirectory(when.Value);
+        var safeBaseName = OutputNaming.SanitizeFileName(Path.GetFileNameWithoutExtension(fileName))
+            ?? throw new ArgumentException("fileName has no usable characters.", nameof(fileName));
 
-        // Append enum suffix/extension
-        var baseNameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
-        var enumSuffix = fileType.ToFileSuffix(); // converts TestResultsMd -> _test-results.md
-        var finalName = $"{baseNameWithoutExt}{enumSuffix}";
-
-        var safeName = SanitizeFileName(finalName);
-        return Path.Combine(datedDir ?? string.Empty, safeName);
+        // The suffix is appended after sanitizing: it keeps its leading '_' (TestResultsMd -> _test-results.md).
+        return $"{safeBaseName}{fileType.ToFileSuffix()}";
     }
 
     /// <summary>
@@ -148,15 +144,6 @@ public sealed class RecentFilesOutputManager
         }
 
         return count;
-    }
-
-    private static string SanitizeFileName(string name)
-    {
-        foreach (var c in Path.GetInvalidFileNameChars())
-        {
-            name = name.Replace(c, '_');
-        }
-        return name;
     }
 
     private static bool IsDirectoryEmpty(string path)

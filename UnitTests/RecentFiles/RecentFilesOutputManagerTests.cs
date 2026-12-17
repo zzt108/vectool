@@ -50,6 +50,22 @@ namespace Tests.RecentFiles
         }
 
         [Test]
+        public void BuildOutputPath_InvalidChars_AreSanitized_AndNoFolderIsAdded()
+        {
+            var path = _mgr.BuildOutputPath("a<b", RecentFileType.Codebase_Md);
+
+            path.ShouldBe("a_b_codebase.md");
+            Directory.Exists(_root).ShouldBeFalse();
+        }
+
+        [TestCase("<>")]
+        [TestCase(".md")]
+        public void BuildOutputPath_NothingUsableLeft_Throws(string fileName)
+        {
+            Should.Throw<ArgumentException>(() => _mgr.BuildOutputPath(fileName, RecentFileType.Codebase_Md));
+        }
+
+        [Test]
         public void CleanupOldFiles_Should_Remove_Files_Older_Than_Retention()
         {
             var now = new DateTimeOffset(2025, 09, 27, 0, 0, 0, TimeSpan.Zero);

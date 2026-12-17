@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using VecTool.Studio.ViewModels.RecentFiles;
+using VecTool.Studio.ViewModels.Seams;
 
 namespace VecTool.Studio.Views;
 
@@ -25,10 +26,18 @@ public partial class RecentFilesView : UserControl
     private IReadOnlyList<IStorageFile> _dragFiles = Array.Empty<IStorageFile>();
     private int _dragFilesVersion;
 
+    // Replaced lists wait here until no drag holds them, then they are disposed.
+    private readonly List<IStorageFile> _staleDragFiles = new();
+
     // Press state for drag out; a press on a row of a multi-selection keeps the selection until release.
     private Point? _pressPoint;
     private DataGridRow? _pressRow;
     private bool _collapseOnRelease;
+
+    // Column widths are applied once, on the first attach, and saved when the host window closes.
+    // The grid keeps its widths while the tab is detached, so the subscription survives detach/attach.
+    private Window? _hostWindow;
+    private bool _widthsApplied;
 
     public RecentFilesView()
     {
@@ -44,6 +53,102 @@ public partial class RecentFilesView : UserControl
 
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+
+        if (!_widthsApplied)
+        {
+            _widthsApplied = true;
+            ApplySavedColumnWidths();
+        }
+
+        _ = ResolveDragFilesAsync();   // the detach dropped the resolved files of the current selection
+        if (_hostWindow is null && TopLevel.GetTopLevel(this) is Window window)
+        {
+            _hostWindow = window;
+            window.Closing += OnHostWindowClosing;
+            window.Closed += OnHostWindowClosed;
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _dragFilesVersion++;
+        RetireDragFiles(_dragFiles);
+        _dragFiles = Array.Empty<IStorageFile>();
+
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private static T? Service<T>() where T : class => (Application.Current as App)?.ServiceProvider.GetService<T>();
+
+    private static string? HeaderOf(DataGridColumn column) => column.Header?.ToString();
+
+    private void ApplySavedColumnWidths()
+    {
+        try
+        {
+            if (Service<IRecentFilesLayoutStore>() is not { } store)
+            {
+                return;
+            }
+
+            var headers = _grid.Columns.Select(HeaderOf).OfType<string>().ToList();
+            var widths = ColumnWidthState.ToApply(store.LoadColumnWidths(), headers);
+            foreach (var column in _grid.Columns)
+            {
+                if (HeaderOf(column) is { } header && widths.TryGetValue(header, out var width))
+                {
+                    column.Width = new DataGridLength(width);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Service<ILogger<RecentFilesView>>()?.LogWarning(ex, "Applying the saved column widths failed");
+        }
+    }
+
+    private void OnHostWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        try
+        {
+            if (Service<IRecentFilesLayoutStore>() is not { } store)
+            {
+                return;
+            }
+
+            var columns = _grid.Columns
+                .Select(column => (Header: HeaderOf(column), column.ActualWidth))
+                .Where(column => column.Header is not null)
+                .Select(column => (column.Header!, column.ActualWidth));
+
+            // Unusable widths (0/NaN) are skipped by ToSave: keep the previously saved value for those columns.
+            var merged = store.LoadColumnWidths().ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+            foreach (var (header, width) in ColumnWidthState.ToSave(columns))
+            {
+                merged[header] = width;
+            }
+
+            store.SaveColumnWidths(merged);
+        }
+        catch (Exception ex)
+        {
+            Service<ILogger<RecentFilesView>>()?.LogWarning(ex, "Saving the column widths failed");
+        }
+    }
+
+    private void OnHostWindowClosed(object? sender, EventArgs e)
+    {
+        if (_hostWindow is not null)
+        {
+            _hostWindow.Closing -= OnHostWindowClosing;
+            _hostWindow.Closed -= OnHostWindowClosed;
+            _hostWindow = null;
+        }
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -121,6 +226,7 @@ public partial class RecentFilesView : UserControl
     private async Task ResolveDragFilesAsync()
     {
         var version = ++_dragFilesVersion;
+        RetireDragFiles(_dragFiles);
         _dragFiles = Array.Empty<IStorageFile>();
 
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
@@ -142,6 +248,32 @@ public partial class RecentFilesView : UserControl
         {
             _dragFiles = files;
         }
+        else
+        {
+            RetireDragFiles(files);
+        }
+    }
+
+    private void RetireDragFiles(IReadOnlyList<IStorageFile> files)
+    {
+        _staleDragFiles.AddRange(files);
+        DisposeStaleDragFiles();
+    }
+
+    /// <summary>Never while a drag runs: the drag holds the storage files until it ends.</summary>
+    private void DisposeStaleDragFiles()
+    {
+        if (_viewModel is { IsDragging: true })
+        {
+            return;
+        }
+
+        foreach (var file in _staleDragFiles)
+        {
+            file.Dispose();
+        }
+
+        _staleDragFiles.Clear();
     }
 
     private void OnGridPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -231,6 +363,7 @@ public partial class RecentFilesView : UserControl
         finally
         {
             _viewModel.IsDragging = false;
+            DisposeStaleDragFiles();
         }
     }
 
@@ -267,7 +400,7 @@ public partial class RecentFilesView : UserControl
         e.Handled = true;
     }
 
-    private void OnDrop(object? sender, DragEventArgs e)
+    private async void OnDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
         if (_viewModel is not { IsDragging: false } || e.DataTransfer.TryGetFiles() is not { Length: > 0 } items)
@@ -279,7 +412,16 @@ public partial class RecentFilesView : UserControl
             .Select(item => item.TryGetLocalPath())
             .OfType<string>()
             .ToList();
-        _viewModel.AddDroppedFiles(paths);
+        try
+        {
+            await _viewModel.AddDroppedFilesAsync(paths);
+        }
+        catch (Exception ex)
+        {
+            // async void: an escaping exception would end the app.
+            (Application.Current as App)?.ServiceProvider.GetService<ILogger<RecentFilesView>>()
+                ?.LogError(ex, "Adding {Count} dropped files failed", paths.Count);
+        }
     }
 
     private static DataGridRow? FindRow(object? source) =>

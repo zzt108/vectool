@@ -19,6 +19,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
     private readonly IFileShellService _shell;
     private readonly IDialogService _dialogs;
     private readonly IUiDispatcher _dispatcher;
+    private readonly IBackgroundRunner _background;
     private readonly ShellState _state;
     private readonly TimeProvider _time;
     private readonly ILogger<RecentFilesViewModel> _logger;
@@ -28,6 +29,11 @@ public sealed partial class RecentFilesViewModel : ObservableObject
     private bool _refreshDeferred;
     private bool _isDragging;
     private bool _rebuildingProjectFilters;
+
+    // Last known existence of network files (UI thread only); a path missing here counts as present.
+    private readonly Dictionary<string, bool> _networkExists = new(StringComparer.OrdinalIgnoreCase);
+    private int _networkCheckGeneration;
+    private CancellationTokenSource? _networkCheck;
 
     // Paths of the last drop, checked against the filtered rows by the next rebuild.
     private HashSet<string>? _droppedPaths;
@@ -40,6 +46,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         IFileShellService shell,
         IDialogService dialogs,
         IUiDispatcher dispatcher,
+        IBackgroundRunner background,
         ShellState state,
         WatchedFolderService watchedFolders,
         TimeProvider time,
@@ -51,6 +58,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         _shell = shell;
         _dialogs = dialogs;
         _dispatcher = dispatcher;
+        _background = background;
         _state = state;
         _time = time;
         _logger = logger;
@@ -74,7 +82,7 @@ public sealed partial class RecentFilesViewModel : ObservableObject
     private ProjectFilterOption? _selectedProjectFilter = ProjectFilterOption.All;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(OpenFileCommand), nameof(ShowInExplorerCommand), nameof(CopyPathCommand), nameof(RemoveCommand))]
+    [NotifyCanExecuteChangedFor(nameof(OpenFileCommand), nameof(OpenWithCommand), nameof(ShowInExplorerCommand), nameof(CopyPathCommand), nameof(RemoveCommand))]
     private RecentFileItemViewModel? _selectedItem;
 
     public string StatusText => _hiddenDropCount > 0
@@ -111,7 +119,8 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         }
     }
 
-    public void AddDroppedFiles(IEnumerable<string> paths)
+    /// <summary>Registers existing dropped files; completes after the error dialog (if any) was closed.</summary>
+    public async Task AddDroppedFilesAsync(IEnumerable<string> paths)
     {
         using Props p = _logger.SetContext().Add("CommandName", "AddDroppedFiles");
 
@@ -151,7 +160,9 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Saving dropped files failed");
-            _ = _dialogs.ShowMessageAsync("Error", $"Failed to add files to the list:\n{ex.Message}", MessageType.Error);
+            RequestRefresh();
+            await _dialogs.ShowMessageAsync("Error", $"Failed to add files to the list:\n{ex.Message}", MessageType.Error);
+            return;
         }
 
         RequestRefresh();
@@ -179,6 +190,19 @@ public sealed partial class RecentFilesViewModel : ObservableObject
 
         _shell.OpenFile(path);
         _logger.LogInformation("Opened '{Path}'", path);
+    });
+
+    [RelayCommand(CanExecute = nameof(CanOpenFile))]
+    private Task OpenWithAsync() => RunOnSelectedAsync("OpenWith", "Failed to open file", async path =>
+    {
+        if (!_files.FileExists(path))
+        {
+            await _dialogs.ShowMessageAsync("File Not Found", $"File not found:\n{path}", MessageType.Warning);
+            return;
+        }
+
+        _shell.OpenWith(path);
+        _logger.LogInformation("Opened '{Path}' with a chosen app", path);
     });
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -339,16 +363,39 @@ public sealed partial class RecentFilesViewModel : ObservableObject
         Rebuild();
     }
 
-    private void Rebuild()
+    /// <summary>
+    /// Local files are checked at once; network files are shown with their last known state (present until a
+    /// background check says otherwise) so the UI thread never waits on a share.
+    /// </summary>
+    private void Rebuild(bool checkNetwork = true)
     {
+        var pending = new List<string>();
         try
         {
-            _rows = _manager.GetRecentFiles()
-                .Select(file => new RecentFileItemViewModel(
-                    file,
-                    ProjectResolver.Resolve(file, _profiles.AllProfiles),
-                    _files.FileExists(file.FilePath)))
+            var files = _manager.GetRecentFiles();
+            var resolver = ProjectResolver.Create(_profiles.AllProfiles);
+            _rows = files
+                .Select(file =>
+                {
+                    bool exists;
+                    if (_files.IsNetworkPath(file.FilePath))
+                    {
+                        exists = _networkExists.GetValueOrDefault(file.FilePath, true);
+                        pending.Add(file.FilePath);
+                    }
+                    else
+                    {
+                        exists = _files.FileExists(file.FilePath);
+                    }
+
+                    return new RecentFileItemViewModel(file, resolver.Resolve(file), exists);
+                })
                 .ToList();
+            var current = new HashSet<string>(pending, StringComparer.OrdinalIgnoreCase);
+            foreach (var stale in _networkExists.Keys.Where(path => !current.Contains(path)).ToList())
+            {
+                _networkExists.Remove(stale);
+            }
         }
         catch (Exception ex)
         {
@@ -358,6 +405,107 @@ public sealed partial class RecentFilesViewModel : ObservableObject
 
         RebuildProjectFilters();
         ApplyFilters();
+
+        if (checkNetwork)
+        {
+            StartNetworkCheck(pending);
+        }
+    }
+
+    /// <summary>Cancels the running check (its results become stale) and starts a new one for <paramref name="pending"/>.</summary>
+    private void StartNetworkCheck(IReadOnlyList<string> pending)
+    {
+        _networkCheck?.Cancel();
+        _networkCheck?.Dispose();
+        _networkCheck = null;
+        var generation = ++_networkCheckGeneration;
+        if (pending.Count == 0)
+        {
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _networkCheck = cts;
+        var token = cts.Token;
+        _background.Run(() => CheckNetwork(pending, token, generation));
+    }
+
+    /// <summary>
+    /// Worker thread: touches only the file system seam and its own locals. A share whose root cannot be listed and
+    /// whose first file is missing counts as unreachable: all its files are missing, with no further per-file calls.
+    /// </summary>
+    private void CheckNetwork(IReadOnlyList<string> pending, CancellationToken token, int generation)
+    {
+        try
+        {
+            var results = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (var share in pending.GroupBy(path => Path.GetPathRoot(path) ?? string.Empty, StringComparer.OrdinalIgnoreCase))
+            {
+                var paths = share.ToList();
+                bool? first = null;
+                var reachable = _files.DirectoryExists(share.Key);
+                if (!reachable)
+                {
+                    // Directory.Exists is also false on "access denied": the first file tells the two cases apart.
+                    first = _files.FileExists(paths[0]);
+                    reachable = first.Value;
+                }
+
+                for (var i = 0; i < paths.Count; i++)
+                {
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    results[paths[i]] = reachable && (i == 0 && first.HasValue ? first.Value : _files.FileExists(paths[i]));
+                }
+            }
+
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _dispatcher.Post(() => ApplyNetworkResults(generation, results));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Checking {Count} network files failed; the rows keep their last state", pending.Count);
+        }
+    }
+
+    /// <summary>UI thread. Rebuilds (without a new check: no loop) only when a result differs from what the rows show.</summary>
+    private void ApplyNetworkResults(int generation, IReadOnlyDictionary<string, bool> results)
+    {
+        if (generation != _networkCheckGeneration)
+        {
+            return;
+        }
+
+        var changed = false;
+        foreach (var (path, exists) in results)
+        {
+            if (_networkExists.GetValueOrDefault(path, true) != exists)
+            {
+                changed = true;
+            }
+
+            _networkExists[path] = exists;
+        }
+
+        if (!changed)
+        {
+            return;
+        }
+
+        if (_isDragging)
+        {
+            _refreshDeferred = true;
+            return;
+        }
+
+        Rebuild(checkNetwork: false);
     }
 
     private void ApplyFilters()
