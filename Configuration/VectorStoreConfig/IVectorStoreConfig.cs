@@ -23,6 +23,11 @@
         bool IsFileExcluded(string fileName);
 
         /// <summary>
+        /// Check if a file passes the include list (empty list = every file).
+        /// </summary>
+        bool IsFileIncluded(string fileName);
+
+        /// <summary>
         /// Check if a folder should be excluded.
         /// </summary>
         bool IsFolderExcluded(string folderName);

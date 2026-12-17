@@ -26,6 +26,8 @@ namespace VecTool.Core.Helpers
             return firstExisting;
         }
 
+        private static readonly string[] SolutionPatterns = { "*.sln", "*.slnx" };
+
         public static string[] FindSolutionFiles(VectorStoreConfig vsConfig)
         {
             // Guard and prepare containers
@@ -50,14 +52,15 @@ namespace VecTool.Core.Helpers
             // De-duplicate candidate roots
             foreach (var root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                // Walk upward from each root, collecting *.sln at each level
+                // Walk upward from each root, collecting *.sln and *.slnx at each level
                 var dir = new DirectoryInfo(root);
                 while (dir != null)
                 {
                     try
                     {
-                        foreach (var sln in Directory.EnumerateFiles(dir.FullName, "*.sln", SearchOption.TopDirectoryOnly))
-                            found.Add(Path.GetFullPath(sln));
+                        foreach (var pattern in SolutionPatterns)
+                            foreach (var sln in Directory.EnumerateFiles(dir.FullName, pattern, SearchOption.TopDirectoryOnly))
+                                found.Add(Path.GetFullPath(sln));
                     }
                     catch
                     {

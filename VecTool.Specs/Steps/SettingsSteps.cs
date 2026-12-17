@@ -90,6 +90,44 @@ namespace SpecCatalog
             string.Join(",", _vm.FoldersText.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
                 .ShouldBe(folders.Value ?? "");
 
+        [When("the user types the include text:")]
+        public async Task WhenInclude(string text)
+        {
+            _vm.IncludedFilesText = text;
+            await _vm.WhenIdleAsync();
+        }
+
+        [Then("the include text is {}")]
+        public void ThenIncludeText(TextArg expected) =>
+            string.Join(",", _vm.IncludedFilesText.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+                .ShouldBe(expected.Value ?? "");
+
+        [Then("the stored profile {} has included files {}")]
+        public void ThenStoredIncluded(TextArg name, TextArg files) =>
+            string.Join(",", _profiles[name.Value!].IncludedFiles).ShouldBe(files.Value ?? "");
+
+        [When("the user clears the test solution")]
+        public Task WhenClearSolution() => _vm.ClearTestSolutionCommand.ExecuteAsync(null);
+
+        // What Run Tests does after a pick: the store method that also raises ProfilesChanged.
+        [When("Run Tests stores the solution {} for the profile {}")]
+        public Task WhenRunTestsStores(TextArg path, TextArg name) => _folders.UpdateTestSolutionAsync(name.Value!, path.Value);
+
+        [Then("the test solution row shows {}")]
+        public void ThenSolutionRow(TextArg text) => _vm.TestSolutionDisplay.ShouldBe(text.Value);
+
+        [Then("Clear test solution is {word}")]
+        public void ThenClearState(string state) =>
+            _vm.ClearTestSolutionCommand.CanExecute(null).ShouldBe(state switch
+            {
+                "enabled" => true,
+                "disabled" => false,
+                _ => throw new ArgumentException($"Unknown state <{state}>; use enabled or disabled."),
+            });
+
+        [Then("the stored profile {} has no test solution")]
+        public void ThenNoSolution(TextArg name) => _profiles[name.Value!].TestSolution.ShouldBeNull();
+
         [Then("the profile store was saved {int} time(s)")]
         public void ThenSaved(int times) =>
             _store.Received(times).SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
@@ -107,6 +145,9 @@ namespace SpecCatalog
         public async Task ThenError(TextArg cause) =>
             await _dialogs.Received().ShowMessageAsync(
                 Arg.Any<string>(), Arg.Is<string>(m => m.Contains(cause.Value!)), VecTool.Handlers.MessageType.Error);
+
+        [Then("the Settings tab has unsaved changes")]
+        public void ThenDirty() => _vm.IsDirty.ShouldBeTrue();
 
         [Then("the Settings tab has no unsaved changes")]
         public void ThenClean() => _vm.IsDirty.ShouldBeFalse();

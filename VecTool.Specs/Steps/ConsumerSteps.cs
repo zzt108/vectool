@@ -20,15 +20,20 @@ namespace SpecCatalog
         private IReadOnlyCollection<string>? _scanned;
         private ShellState? _state;
 
-        private FolderProfileViewModel Folders(string name)
+        private FolderProfileViewModel Folders(string name) => Folders(ctx, name);
+
+        /// <summary>Real profile view model over all profiles of the context, with <paramref name="selected"/> selected.</summary>
+        internal static FolderProfileViewModel Folders(PresetContext ctx, string selected)
         {
             var store = Substitute.For<IProfileStore>();
-            store.LoadAll().Returns(new Dictionary<string, VectorStoreConfig> { [name] = ctx.Profiles[name] });
+            store.LoadAll().Returns(new Dictionary<string, VectorStoreConfig>(ctx.Profiles));
             store.CreateDefault().Returns(_ => new VectorStoreConfig());
+            var last = Substitute.For<ILastSelectionService>();
+            last.GetLastSelectedVectorStore().Returns(selected);
             return new FolderProfileViewModel(
                 store,
                 new EffectiveExclusions(ctx.Store, () => ctx.Global),
-                Substitute.For<ILastSelectionService>(),
+                last,
                 Substitute.For<IDialogService>(),
                 NullLogger<FolderProfileViewModel>.Instance);
         }

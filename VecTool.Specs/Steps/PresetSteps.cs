@@ -72,6 +72,8 @@ namespace SpecCatalog
                 if (table.Header.Contains("presets")) profile.Presets = List(row["presets"]);
                 if (table.Header.Contains("files")) profile.ExcludedFiles = List(row["files"]);
                 if (table.Header.Contains("folders")) profile.ExcludedFolders = List(row["folders"]);
+                if (table.Header.Contains("include")) profile.IncludedFiles = Cell(row["include"]).Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
+                if (table.Header.Contains("solution")) profile.TestSolution = Cell(row["solution"]) is { Length: > 0 } s ? s : null;
                 if (table.Header.Contains("schema")) profile.SchemaVersion = int.Parse(row["schema"]);
                 if (table.Header.Contains("root")) profile.FolderPaths = [Cell(row["root"])];
                 if (table.Header.Contains("watched")) profile.WatchedFolders = [Cell(row["watched"])];

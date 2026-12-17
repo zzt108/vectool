@@ -19,6 +19,28 @@ namespace UnitTests.Handlers
         }
 
         [Test]
+        public void IncludeGlobs_AreQuotedAndCommaJoined()
+        {
+            var args = RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), null, ["**/*.cs", "**/README.md"]);
+
+            args.ShouldBe("--style xml --include \"**/*.cs,**/README.md\" --output \"C:/out/pack.xml\" \"C:/src/proj\"");
+        }
+
+        [Test]
+        public void IncludeAndIgnoreGlobs_AppearTogether()
+        {
+            var args = RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), ["**/obj/**"], ["**/*.cs"]);
+
+            args.ShouldBe("--style xml --ignore \"**/obj/**\" --include \"**/*.cs\" --output \"C:/out/pack.xml\" \"C:/src/proj\"");
+        }
+
+        [Test]
+        public void NoIncludeGlobs_NoIncludeArgument()
+        {
+            RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", new RepomixOptions(), null, []).ShouldNotContain("--include ");
+        }
+
+        [Test]
         public void Lean_AddsCompressionFlags()
         {
             var args = RepomixHandler.BuildRepomixArguments(Target, Output, "repomix", RepomixOptions.Lean);

@@ -807,4 +807,73 @@ public class FolderProfileViewModelTests
         _profiles["A"].ExcludedFolders.ShouldBe(["keep"]);
         _profiles["A"].Presets.ShouldBeEmpty();
     }
+
+    [Test]
+    public async Task UpdateExclusions_IncludedFiles_SavedWhenGivenAndKeptWhenNull()
+    {
+        var vm = Create();
+
+        await vm.UpdateExclusionsAsync("A", [], [], [], ["*.cs"]);
+        _profiles["A"].IncludedFiles.ShouldBe(["*.cs"]);
+
+        await vm.UpdateExclusionsAsync("A", [], [], []);
+        _profiles["A"].IncludedFiles.ShouldBe(["*.cs"]);
+    }
+
+    [Test]
+    public async Task UpdateExclusions_SaveFails_RollsBackIncludedFiles()
+    {
+        _profiles["A"].IncludedFiles = ["*.md"];
+        _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Throw(new IOException("disk"));
+        var vm = Create();
+
+        (await vm.UpdateExclusionsAsync("A", [], [], [], ["*.cs"])).ShouldBeFalse();
+
+        _profiles["A"].IncludedFiles.ShouldBe(["*.md"]);
+    }
+
+    [Test]
+    public async Task UpdateTestSolution_SavesAndKeepsValueAfterReload()
+    {
+        var vm = Create();
+
+        (await vm.UpdateTestSolutionAsync("A", @"C:\r\a.slnx")).ShouldBeTrue();
+
+        _store.Received(1).SaveAll(Arg.Is<Dictionary<string, VectorStoreConfig>>(d => d["A"].TestSolution == @"C:\r\a.slnx"));
+        vm.SelectedProfile = "A";
+        vm.EffectiveConfig.TestSolution.ShouldBe(@"C:\r\a.slnx");
+    }
+
+    [Test]
+    public async Task UpdateTestSolution_Null_ClearsTheValue()
+    {
+        _profiles["A"].TestSolution = @"C:\r\a.slnx";
+        var vm = Create();
+
+        (await vm.UpdateTestSolutionAsync("A", null)).ShouldBeTrue();
+
+        _profiles["A"].TestSolution.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task UpdateTestSolution_RemovedProfile_ReturnsFalseAndSavesNothing()
+    {
+        var vm = Create();
+
+        (await vm.UpdateTestSolutionAsync("Gone", @"C:\r\a.sln")).ShouldBeFalse();
+
+        _store.DidNotReceive().SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>());
+    }
+
+    [Test]
+    public async Task UpdateTestSolution_SaveFails_RollsBack()
+    {
+        _profiles["A"].TestSolution = @"C:\r\old.sln";
+        _store.When(s => s.SaveAll(Arg.Any<Dictionary<string, VectorStoreConfig>>())).Throw(new IOException("disk"));
+        var vm = Create();
+
+        (await vm.UpdateTestSolutionAsync("A", @"C:\r\new.sln")).ShouldBeFalse();
+
+        _profiles["A"].TestSolution.ShouldBe(@"C:\r\old.sln");
+    }
 }

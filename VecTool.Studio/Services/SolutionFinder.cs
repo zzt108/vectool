@@ -8,4 +8,6 @@ namespace VecTool.Studio.Services;
 public sealed class SolutionFinder : ISolutionFinder
 {
     public string[] Find(VectorStoreConfig config) => VecTool.Core.Helpers.Configuration.FindSolutionFiles(config);
+
+    public bool Exists(string path) => File.Exists(path);
 }

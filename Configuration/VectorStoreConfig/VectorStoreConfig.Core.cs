@@ -29,6 +29,18 @@ namespace VecTool.Configuration
             set => _presets = value ?? new List<string>();
         }
 
+        private List<string> _includedFiles = new();
+
+        /// <summary>File-name patterns the export is limited to; empty = every file. Exclusions win.</summary>
+        public List<string> IncludedFiles
+        {
+            get => _includedFiles;
+            set => _includedFiles = value ?? new List<string>();
+        }
+
+        /// <summary>Solution file Run Tests uses for this profile; null or blank = none remembered.</summary>
+        public string? TestSolution { get; set; }
+
         /// <summary>Profile file schema: 1 = exclusion lists are snapshots of the global list (also when absent in JSON), 2 = lists hold extras only.</summary>
         public int SchemaVersion { get; set; } = 1;
 
@@ -87,6 +99,8 @@ namespace VecTool.Configuration
                 ExcludedFolders = new List<string>(ExcludedFolders),
                 WatchedFolders = new List<string>(WatchedFolders),
                 Presets = new List<string>(Presets),
+                IncludedFiles = new List<string>(IncludedFiles),
+                TestSolution = TestSolution,
                 SchemaVersion = SchemaVersion
             };
         }

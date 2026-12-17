@@ -10,6 +10,7 @@
   - **Step 1, `VecTool.Cli`** (new console project over `Handlers`/`Core`, shared state in `%APPDATA%\VecTool\`): `vectool test --failures-only` (failed tests + short stack trace only; first and most useful command), `vectool git-summary`, `vectool export --profile <name> [--format md|repomix|repomix-lean]`, `vectool handoff`. A user-level skill wraps the CLI (loaded only when used, also usable by hand and in CI).
   - **Step 2, `VecTool.Mcp`** (stdio, official C# SDK `ModelContextProtocol`), calling the same core as the CLI: tools (`run_tests`, `git_summary`, `export_profile`, `handoff`); resources (`profile://<name>`, `selection://current` = files selected in the Studio UI, @-mentionable; needs Studio to persist its selection in `%APPDATA%\VecTool\`); prompts (prompt library exposed as `/mcp__vectool__<name>` slash commands).
   - Later ideas: prompt browser also shows AiPrompts skills and `CLAUDE.md` mirrors; a Claude Code `Stop` hook feeds files Claude edited into the Recent Files list.
+- **"Open terminal here" menu.** A menu in Studio that opens PowerShell, Git Bash (git-sh) and similar shells with the working directory set to the current profile's project root. Open questions: which shells to offer (PowerShell 7, Windows PowerShell, cmd, Git Bash, Windows Terminal profiles), detection of installed shells, and which folder counts as "root" when a profile has several selected folders. (Added 2026-12-17.)
 
 ## From Avalonia parity S4, Phase 4 (review.md)
 
@@ -20,11 +21,24 @@
 
 ## From Avalonia parity S3a (done 2026-12-17) - follow-ups
 
-- **S3b (not started):** include filter, remembered `.sln` for Run Tests, per-project Repomix options.
+- **S3b:** done 2026-12-17 (include filter, remembered test solution); see the section below.
 - **Editable global list:** the global exclusions still live in `App.config` (read-only in the Settings tab). Move them to an editable file with a UI.
 - **`LegacyConfigAdapter.LoadFromRoot` fallback:** it reloads `FromAppConfig()` and so ignores presets and extras; harmless in Studio (not on the action path) but a trap for new callers.
 - **Repomix argument length:** the joined `--ignore` list is only logged and warned about above 6000 chars (Windows limit 8191). Fallback idea: write a Repomix config file with the ignore list.
 - **Presets are read per profile, not once per snapshot** in `WatchedFolderService.QueueSnapshot` (small files, no cache by design); add a per-call cache if profile counts grow.
+
+## From Avalonia parity S3b (done 2026-12-17) - follow-ups
+
+- **Per-project test command:** Run Tests always uses `dotnet test`; Gradle and other runners need a per-project command.
+- **Per-project Repomix options:** compress, remove comments and the like are still global per action.
+- **Path patterns in the include list:** only file-name patterns work (`*.cs`); `src/**/*.cs` is skipped for Repomix and never matches in the Markdown export.
+- **Repomix temp config file** for long `--ignore` / `--include` lists (the command line is warned about above 6000 chars, Windows limit 8191).
+- **Include patterns in presets:** the include list is per profile only.
+- **Two Studio instances overwrite each other's profiles (found in the S3b manual check, 2026-12-17):** every save writes the whole `vectorStoreFolders.json` from the instance's memory, so an older instance silently undoes the other one's changes (a new profile's folders and include list were lost). Options: single-instance guard, or reload and merge before saving, or a file-changed check.
+- **Studio UX polish (found in the S3b manual check, 2026-12-17):**
+  - Keyboard shortcuts (Ctrl+M/G/F/T/R) do not fire: `MainWindow.axaml:25-30` sets `HotKey` on `MenuItem`s inside a closed sub-menu (likely not registered until the menu opens). Fix idea: `Window.KeyBindings` bound to the same commands.
+  - Long paths are cut off (Settings "Test solution" row, selected folders): add `ToolTip.Tip` with the full path.
+  - Export menu items have no explanation: a short `ToolTip.Tip` per action saying what it produces.
 
 ## From Avalonia parity S3 (skipped 2026-12-16, built as S3a 2026-12-17)
 
