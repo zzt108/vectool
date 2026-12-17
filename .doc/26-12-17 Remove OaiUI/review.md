@@ -95,3 +95,21 @@ ST ..> VM
 note right of UI : OaiUI (WinForms) removed;\nlives only in git history
 @enduml
 ```
+
+## 7. Round 2: follow-ups T0–T6 (2026-12-17, pushed at `5013e6c`)
+
+**Verdict: ready to merge.** No production code changed; all seven tasks in `todo.md` match the diff.
+
+| Check | Result |
+|---|---|
+| `dotnet build VecTool.sln` (incremental) | 0 errors, 16 warnings |
+| `dotnet test VecTool.sln --no-build` | `UnitTests` 505 pass / 3 skipped; Studio 192; Docx 3; Pdf 3; 0 fail |
+| Shared state vs. parallel fixtures | The `CurrentDirectory` test is `[NonParallelizable]`; `TEST_API_KEY` is used by one fixture only |
+| Manual check | Not run and not needed: test-only and doc-only changes |
+
+F4 and F5 are done. The as-built diagram in section 6 is unchanged.
+
+| ID | Severity | Location | Finding | Proposal |
+|---|---|---|---|---|
+| F9 | Low | `Constants/README.md:30` | "Integration Projects" still lists `OaiUI.csproj`. Missed in round 1. | Replace with `VecTool.Studio.csproj`. |
+| F10 | Info | PR #7 description | Still reports 500 pass / 5 fail and calls F4/F5 open. | Update the description before merge. |
