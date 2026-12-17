@@ -578,7 +578,8 @@ namespace Test { }";
         /// systems without permission control)
         /// </summary>
         [Test]
-        [Platform(Include = "Win,Linux")]
+        [Platform(Include = "Win")]
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public void ExtractMarker_WithFileReadPermissionDenied_ReturnsNull()
         {
             // Arrange
