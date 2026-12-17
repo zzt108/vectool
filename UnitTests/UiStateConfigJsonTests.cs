@@ -33,6 +33,19 @@ namespace UnitTests
         }
 
         [Test]
+        public void SaveColumnWidths_KeepsOtherSavedValues()
+        {
+            UiStateConfig.Save(new UiStateConfig.UiState { RecentFilesFontSize = 14, RecentFilesRowHeightScale = 1.5 }, _tempDir);
+
+            UiStateConfig.SaveColumnWidths(new Dictionary<string, int> { ["Type"] = 130 }, _tempDir);
+
+            var after = UiStateConfig.Load(_tempDir);
+            after.RecentFilesFontSize.ShouldBe(14);
+            after.RecentFilesRowHeightScale.ShouldBe(1.5);
+            after.RecentFilesColumnWidths.ShouldBe(new Dictionary<string, int> { ["Type"] = 130 });
+        }
+
+        [Test]
         public void Save_Then_Load_RoundTripsValues()
         {
             var before = new UiStateConfig.UiState

@@ -59,11 +59,12 @@ public static class PathUtil
     {
         var child = TryNormalize(path);
         var parent = TryNormalize(root);
-        if (child is null || parent is null)
-        {
-            return false;
-        }
+        return child is not null && parent is not null && IsUnderOrEqualNormalized(child, parent);
+    }
 
+    /// <summary>The prefix check of <see cref="IsUnderOrEqual"/> for paths that <see cref="TryNormalize"/> already returned.</summary>
+    public static bool IsUnderOrEqualNormalized(string child, string parent)
+    {
         if (child.Equals(parent, StringComparison.OrdinalIgnoreCase))
         {
             return true;

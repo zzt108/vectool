@@ -19,7 +19,7 @@ public sealed class OutputPathSuggester : IOutputPathSuggester
     public async Task<string> SuggestAsync(string profileName, VectorStoreConfig config, RecentFileType fileType, string suffix)
     {
         var branch = await GetBranchNameAsync(config).ConfigureAwait(false);
-        // BuildOutputPath returns a bare file name (no folder) when no date is given: put it under the Generated folder.
+        // BuildOutputPath returns a bare file name (no folder): put it under the Generated folder.
         var fileName = RecentFilesOutputManager.Factory().BuildOutputPath(OutputNaming.BuildBaseName(profileName, branch) + suffix, fileType);
         return Path.Combine(RecentFilesConfig.FromAppConfig().OutputPath, fileName);
     }

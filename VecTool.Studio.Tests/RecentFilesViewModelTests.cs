@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -28,6 +29,8 @@ public class RecentFilesViewModelTests
     private FakeWatchedFileSystem _files = null!;
     private readonly TimeProvider _time = new FixedTime();
     private FakeUiDispatcher _dispatcher = null!;
+    private FakeBackgroundRunner _background = null!;
+    private ILogger<RecentFilesViewModel> _vmLogger = NullLogger<RecentFilesViewModel>.Instance;
     private FakeFolderWatcher _watcher = null!;
     private IFileShellService _shell = null!;
     private IDialogService _dialogs = null!;
@@ -57,6 +60,8 @@ public class RecentFilesViewModelTests
             .Do(call => _batches.Add(call.Arg<IEnumerable<RecentFileRegistration>>().ToList()));
         _files = new FakeWatchedFileSystem();
         _dispatcher = new FakeUiDispatcher();
+        _background = new FakeBackgroundRunner();
+        _vmLogger = NullLogger<RecentFilesViewModel>.Instance;
         _watcher = new FakeFolderWatcher();
         _shell = Substitute.For<IFileShellService>();
         _dialogs = Substitute.For<IDialogService>();
@@ -82,8 +87,8 @@ public class RecentFilesViewModelTests
         _folders = new FolderProfileViewModel(store, last, _dialogs, NullLogger<FolderProfileViewModel>.Instance);
         _watched = new WatchedFolderService(_watcher, _files, _manager, new RecentFilesConfig(200, 30, "unused"),
             new WatchedFileFilter(null), TimeProvider.System, _folders, NullLogger<WatchedFolderService>.Instance);
-        return new RecentFilesViewModel(_manager, _folders, _files, _shell, _dialogs, _dispatcher, _state, _watched, _time,
-            NullLogger<RecentFilesViewModel>.Instance);
+        return new RecentFilesViewModel(_manager, _folders, _files, _shell, _dialogs, _dispatcher, _background, _state, _watched, _time,
+            _vmLogger);
     }
 
     private void Add(string path, string source, long size = 0, bool exists = true, RecentFileType type = RecentFileType.Unknown)
@@ -104,6 +109,206 @@ public class RecentFilesViewModelTests
     }
 
     private static IEnumerable<string> Names(RecentFilesViewModel vm) => vm.Items.Select(i => i.FileName);
+
+    // ---- List.NetworkRows
+
+    private const string ShareRoot = @"\\srv\share";
+
+    private void AddNetwork(string path, bool exists = true)
+    {
+        _files.NetworkRoots.Add(ShareRoot);
+        Add(path, ShareRoot, exists: exists);
+    }
+
+    [Test]
+    public void Rebuild_NetworkFile_ShownAsPresentWithoutFileExistsCall()
+    {
+        _background.Immediate = false;
+        AddNetwork(@"\\srv\share\n.md", exists: false);
+        _files.FileExistsCalls.Clear();
+
+        var vm = Create();
+
+        vm.Items.ShouldHaveSingleItem().Exists.ShouldBeTrue();
+        _files.FileExistsCalls.ShouldNotContain(@"\\srv\share\n.md");
+    }
+
+    [Test]
+    public void Rebuild_LocalFile_CheckedSynchronously()
+    {
+        var vm = CreateWithThree();
+
+        _files.FileExistsCalls.ShouldContain(@"C:\out\Alpha.md");
+        vm.Items.Single(i => i.FileName == "gone.md").Exists.ShouldBeFalse();
+    }
+
+    [Test]
+    public void Rebuild_LocalAndNetwork_LocalCheckedNetworkAssumedPresent()
+    {
+        _background.Immediate = false;
+        Add(@"C:\out\gone.md", @"C:\b", exists: false);
+        AddNetwork(@"\\srv\share\n.md", exists: false);
+        _files.FileExistsCalls.Clear();
+
+        var vm = Create();
+
+        _files.FileExistsCalls.ShouldBe(new[] { @"C:\out\gone.md" });
+        vm.Items.Single(i => i.FileName == "gone.md").Exists.ShouldBeFalse();
+        vm.Items.Single(i => i.FileName == "n.md").Exists.ShouldBeTrue();
+    }
+
+    private const string N1 = @"\\srv\share\n1.md";
+    private const string N2 = @"\\srv\share\n2.md";
+
+    private bool Shows(RecentFilesViewModel vm, string fileName) => vm.Items.Single(i => i.FileName == fileName).Exists;
+
+    [Test]
+    public void NetworkCheck_MissingFile_RowTurnsMissingAfterBackgroundRun()
+    {
+        _background.Immediate = false;
+        AddNetwork(N1, exists: false);
+        var vm = Create();
+        Shows(vm, "n1.md").ShouldBeTrue();
+
+        _background.RunAll();
+
+        Shows(vm, "n1.md").ShouldBeFalse();
+    }
+
+    [Test]
+    public void NetworkCheck_UnreachableShare_AllMissing_NoPerFileCallsAfterProbe()
+    {
+        _background.Immediate = false;
+        AddNetwork(N1, exists: false);
+        AddNetwork(N2, exists: false);
+        var vm = Create();
+        _files.FileExistsCalls.Clear();
+
+        _background.RunAll();
+
+        Shows(vm, "n1.md").ShouldBeFalse();
+        Shows(vm, "n2.md").ShouldBeFalse();
+        _files.FileExistsCalls.ShouldBe(new[] { N1 });
+    }
+
+    [Test]
+    public void NetworkCheck_UnlistableRootButFirstFileExists_NotMarkedMissing()
+    {
+        _background.Immediate = false;
+        AddNetwork(N1);
+        AddNetwork(N2, exists: false);
+        _files.UnlistableFolders.Add(ShareRoot);
+        var vm = Create();
+
+        _background.RunAll();
+
+        Shows(vm, "n1.md").ShouldBeTrue();
+        Shows(vm, "n2.md").ShouldBeFalse();
+    }
+
+    [Test]
+    public void NetworkCheck_ResultsOfAnOlderCheck_AreIgnored()
+    {
+        _background.Immediate = false;
+        _dispatcher.Immediate = false;
+        AddNetwork(N1, exists: false);
+        var vm = Create();
+        _background.RunAll();            // check 1 finished, its result waits on the dispatcher
+        _dispatcher.Immediate = true;
+        vm.RequestRefresh();             // a newer rebuild starts check 2
+
+        _dispatcher.RunAll();            // the posted result of check 1 arrives late
+
+        Shows(vm, "n1.md").ShouldBeTrue();
+        _background.RunAll();
+        Shows(vm, "n1.md").ShouldBeFalse();
+    }
+
+    [Test]
+    public void NetworkCheck_ResultsEqualToRows_NoRebuildNoSecondCheck()
+    {
+        _background.Immediate = false;
+        AddNetwork(N1);
+        var vm = Create();
+        var changes = 0;
+        vm.Items.CollectionChanged += (_, _) => changes++;
+
+        _background.RunAll();
+
+        changes.ShouldBe(0);
+        _background.RunCount.ShouldBe(1);
+    }
+
+    [Test]
+    public void NetworkCheck_ResultsWhileDragging_CacheWrittenRebuildDeferred()
+    {
+        _background.Immediate = false;
+        AddNetwork(N1, exists: false);
+        var vm = Create();
+        vm.IsDragging = true;
+
+        _background.RunAll();
+        Shows(vm, "n1.md").ShouldBeTrue();
+
+        vm.IsDragging = false;
+
+        Shows(vm, "n1.md").ShouldBeFalse();
+        _background.RunCount.ShouldBe(2);   // the rebuild after the drag starts one more check
+        _background.RunAll();
+        _background.RunCount.ShouldBe(2);   // which finds no difference and ends
+    }
+
+    [Test]
+    public void NetworkCheck_CancelledByNewerRebuild_PostsNothing()
+    {
+        _background.Immediate = false;
+        AddNetwork(N1, exists: false);
+        var vm = Create();
+        vm.RequestRefresh();
+        var posts = _dispatcher.PostCount;
+
+        _background.RunAll();               // check 1 (cancelled) then check 2
+
+        (_dispatcher.PostCount - posts).ShouldBe(1);
+    }
+
+    [Test]
+    public void NetworkCheck_WorkerThrows_WarningLoggedNothingPosted()
+    {
+        _background.Immediate = false;
+        var logger = Substitute.For<ILogger<RecentFilesViewModel>>();
+        _vmLogger = logger;
+        AddNetwork(N1, exists: false);
+        _files.ThrowingFiles.Add(N1);
+        var vm = Create();
+        var posts = _dispatcher.PostCount;
+
+        Should.NotThrow(() => _background.RunAll());
+
+        _dispatcher.PostCount.ShouldBe(posts);
+        Shows(vm, "n1.md").ShouldBeTrue();
+        logger.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(ILogger.Log) && (LogLevel)c.GetArguments()[0]! == LogLevel.Warning)
+            .ShouldBe(1);
+    }
+
+    [Test]
+    public void NetworkCheck_FileLeavesTheList_CacheEntryIsPruned()
+    {
+        _background.Immediate = false;
+        AddNetwork(N1, exists: false);
+        var vm = Create();
+        _background.RunAll();
+        Shows(vm, "n1.md").ShouldBeFalse();
+        var entry = _listed.Single();
+        _listed.Clear();
+        vm.RequestRefresh();
+        vm.Items.ShouldBeEmpty();
+
+        _listed.Add(entry);
+        vm.RequestRefresh();
+
+        Shows(vm, "n1.md").ShouldBeTrue();   // assumed present again: the old "missing" entry is gone
+    }
 
     // ---- List.Row
 
@@ -365,6 +570,38 @@ public class RecentFilesViewModelTests
     }
 
     [Test]
+    public async Task Commands_OpenWith_Exists_ShellCalledOnce()
+    {
+        var vm = CreateWithThree();
+        vm.SelectedItem = vm.Items[0];
+
+        await vm.OpenWithCommand.ExecuteAsync(null);
+
+        _shell.Received(1).OpenWith(@"C:\out\Alpha.md");
+    }
+
+    [Test]
+    public async Task Commands_OpenWith_GoneMeanwhile_WarnsWithoutShellCall()
+    {
+        var vm = CreateWithThree();
+        vm.SelectedItem = vm.Items[0];
+        _files.Delete(@"C:\out\Alpha.md");
+
+        await vm.OpenWithCommand.ExecuteAsync(null);
+
+        await _dialogs.Received(1).ShowMessageAsync("File Not Found", "File not found:\n" + @"C:\out\Alpha.md", MessageType.Warning);
+        _shell.DidNotReceive().OpenWith(Arg.Any<string>());
+    }
+
+    [Test]
+    public void Commands_OpenWith_NoSelection_CannotExecute()
+    {
+        var vm = CreateWithThree();
+
+        vm.OpenWithCommand.CanExecute(null).ShouldBeFalse();
+    }
+
+    [Test]
     public async Task Commands_ShowInExplorer_DirectoryExists_ShellCalled()
     {
         var vm = CreateWithThree();
@@ -452,14 +689,14 @@ public class RecentFilesViewModelTests
     // ---- List.Drop
 
     [Test]
-    public void Drop_ExistingFiles_OneBatchWithProfileFoldersAndOneRefresh()
+    public async Task Drop_ExistingFiles_OneBatchWithProfileFoldersAndOneRefresh()
     {
         var vm = Create();
         _files.AddFile(@"C:\d\a.md", Now, 5);
         _files.AddFile(@"C:\d\b.pdf", Now, 6);
         _reads = 0;
 
-        vm.AddDroppedFiles(new[] { @"C:\d\a.md", @"C:\d\missing.md", @"C:\d\b.pdf" });
+        await vm.AddDroppedFilesAsync(new[] { @"C:\d\a.md", @"C:\d\missing.md", @"C:\d\b.pdf" });
 
         var batch = _batches.Single();
         batch.Select(r => r.FilePath).ShouldBe(new[] { @"C:\d\a.md", @"C:\d\b.pdf" });
@@ -470,72 +707,91 @@ public class RecentFilesViewModelTests
     }
 
     [Test]
-    public void Drop_File_RegisteredWithCurrentTime()
+    public async Task Drop_File_RegisteredWithCurrentTime()
     {
         _files.AddFile(@"C:\d\a.md", Now.AddDays(-3));
         var vm = Create();
 
-        vm.AddDroppedFiles(new[] { @"C:\d\a.md" });
+        await vm.AddDroppedFilesAsync(new[] { @"C:\d\a.md" });
 
         _batches.ShouldHaveSingleItem().ShouldHaveSingleItem().GeneratedAtUtc.ShouldBe(Now.UtcDateTime);
     }
 
     [Test]
-    public void Drop_NoProfile_EmptySourceFolders()
+    public async Task Drop_NoProfile_EmptySourceFolders()
     {
         var vm = Create();
         _folders.SelectedProfile = null;
         _files.AddFile(@"C:\d\a.md", Now);
 
-        vm.AddDroppedFiles(new[] { @"C:\d\a.md" });
+        await vm.AddDroppedFilesAsync(new[] { @"C:\d\a.md" });
 
         _batches.Single().Single().SourceFolders.ShouldBeEmpty();
     }
 
     [Test]
-    public void Drop_NothingExists_NoBatchNoRefresh()
+    public async Task Drop_NothingExists_NoBatchNoRefresh()
     {
         var vm = Create();
         _reads = 0;
 
-        vm.AddDroppedFiles(new[] { @"C:\d\missing.md" });
+        await vm.AddDroppedFilesAsync(new[] { @"C:\d\missing.md" });
 
         _batches.ShouldBeEmpty();
         _reads.ShouldBe(0);
     }
 
     [Test]
-    public void Drop_HiddenByFilter_StatusSaysSo()
+    public async Task Drop_HiddenByFilter_StatusSaysSo()
     {
         var vm = CreateWithDropListing();
         vm.FilterText = "Alpha";
 
-        vm.AddDroppedFiles(new[] { @"C:\d\a.md" });
+        await vm.AddDroppedFilesAsync(new[] { @"C:\d\a.md" });
 
         Names(vm).ShouldBe(new[] { "Alpha.md" });
         vm.StatusText.ShouldBe("1 of 4 files shown (1 added, hidden by the filter)");
     }
 
     [Test]
-    public void Drop_Visible_PlainStatus()
+    public async Task Drop_Visible_PlainStatus()
     {
         var vm = CreateWithDropListing();
 
-        vm.AddDroppedFiles(new[] { @"C:\d\a.md" });
+        await vm.AddDroppedFilesAsync(new[] { @"C:\d\a.md" });
 
         vm.StatusText.ShouldBe("4 files");
     }
 
     [Test]
-    public void Drop_HiddenThenFilterChanges_PlainStatus()
+    public async Task Drop_HiddenThenFilterChanges_PlainStatus()
     {
         var vm = CreateWithDropListing();
         vm.FilterText = "Alpha";
-        vm.AddDroppedFiles(new[] { @"C:\d\a.md" });
+        await vm.AddDroppedFilesAsync(new[] { @"C:\d\a.md" });
 
         vm.FilterText = "";
 
         vm.StatusText.ShouldBe("4 files");
+    }
+
+    [Test]
+    public async Task Drop_SaveFails_TaskCompletesOnlyAfterErrorDialogCloses()
+    {
+        var vm = Create();
+        _files.AddFile(@"C:\d\a.md", Now, 5);
+        _manager.When(m => m.RegisterGeneratedFiles(Arg.Any<IEnumerable<RecentFileRegistration>>()))
+            .Do(_ => throw new IOException("boom"));
+        var dialogClosed = new TaskCompletionSource();
+        _dialogs.ShowMessageAsync("Error", "Failed to add files to the list:\nboom", MessageType.Error)
+            .Returns(dialogClosed.Task);
+
+        var drop = vm.AddDroppedFilesAsync(new[] { @"C:\d\a.md" });
+
+        drop.IsCompleted.ShouldBeFalse();
+        dialogClosed.SetResult();
+        await drop;
+        drop.IsCompletedSuccessfully.ShouldBeTrue();
     }
 
     /// <summary>Three listed rows; a registered batch shows up in the list.</summary>

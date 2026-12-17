@@ -12,9 +12,18 @@ internal sealed class FakeWatchedFileSystem : IWatchedFileSystem
 
     public HashSet<string> ThrowingFolders { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Folders that report as not existing even though files lie under them ("access denied").</summary>
+    public HashSet<string> UnlistableFolders { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public HashSet<string> ThrowingFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Roots (a folder or a share) whose files count as network paths.</summary>
+    public HashSet<string> NetworkRoots { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public List<string> EnumeratedFolders { get; } = new();
+
+    /// <summary>Every path <see cref="FileExists"/> was asked about (guard with lock when read from a worker).</summary>
+    public List<string> FileExistsCalls { get; } = new();
 
     /// <summary>Runs at the start of an enumeration, on the worker thread.</summary>
     public Action<string>? OnEnumerate { get; set; }
@@ -41,11 +50,21 @@ internal sealed class FakeWatchedFileSystem : IWatchedFileSystem
     }
 
     // Throwing files fail here, so a test can break one file of a batch.
-    public bool FileExists(string path) =>
-        ThrowingFiles.Contains(path) ? throw new InvalidOperationException("file") : _files.ContainsKey(path);
+    public bool FileExists(string path)
+    {
+        lock (FileExistsCalls)
+        {
+            FileExistsCalls.Add(path);
+        }
+
+        return ThrowingFiles.Contains(path) ? throw new InvalidOperationException("file") : _files.ContainsKey(path);
+    }
 
     public bool DirectoryExists(string path) =>
-        Folders.Contains(path) || _files.Keys.Any(file => PathUtil.IsUnderOrEqual(file, path));
+        !UnlistableFolders.Contains(path) && (Folders.Contains(path) || _files.Keys.Any(file => PathUtil.IsUnderOrEqual(file, path)));
+
+    public bool IsNetworkPath(string path) =>
+        NetworkRoots.Any(root => path.StartsWith(root, StringComparison.OrdinalIgnoreCase));
 
     public long GetLength(string path) => _files.TryGetValue(path, out var f) ? f.Length : throw new FileNotFoundException(path);
 

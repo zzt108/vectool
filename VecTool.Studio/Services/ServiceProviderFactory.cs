@@ -143,7 +143,9 @@ public static class ServiceProviderFactory
         services.AddSingleton<IUserInterface, AvaloniaUserInterface>();
 
         services.AddSingleton<IFileShellService, AvaloniaFileShellService>();
+        services.AddSingleton<IRecentFilesLayoutStore, UiStateLayoutStore>();
         services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
+        services.AddSingleton<IBackgroundRunner, ThreadPoolBackgroundRunner>();
 
         services.AddSingleton<FolderProfileViewModel>();
         services.AddSingleton<WatchedFolderService>();
