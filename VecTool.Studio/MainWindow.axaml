@@ -10,6 +10,7 @@
         x:Class="VecTool.Studio.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         x:CompileBindings="True"
+        Icon="avares://VecTool.Studio/Assets/app.ico"
         Width="900"
         Height="560"
         Title="{Binding WindowTitle}">

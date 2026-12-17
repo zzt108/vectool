@@ -2,7 +2,6 @@
 
 ## Open
 - **Flaky timing test `ExtractMarker_WithLargeHeader_PerformsUnder1ms`** (`UnitTests`): asserts < 1 ms, measured 815 ms on 2026-12-17 and fails alone too (seen in the single-instance guard Phase 4). Same family as `ShouldPerformWellOnLargeProjects`. Loosen the threshold or make it a benchmark category.
-- app icon should be used in avalonia
 - cannot drop file from recent files to VS Code. (maybe a VS Code issue)
 - **Selected folders and Watched folders use different duplicate rules.** Selected folders compare the raw path ordinally (`C:\a` and `c:\A\` both allowed); Watched folders normalize and ignore case. Unify them (touches data already on disk). Found in the edit/remove feature, 2026-12-17.
 - **"No ignore patterns found" is logged as ERROR and thrown** for folders without `.gitignore`/`.vtignore` patterns (`Configuration/Exclusion/MabDotIgnoreAdapter.cs`). **Expected:** a normal case, not an error. (From S1 Phase 4 review; added 2026-12-17.)
